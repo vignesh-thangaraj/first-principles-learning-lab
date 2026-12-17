@@ -1,0 +1,18 @@
+{
+  "name": "first-principles-learning-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "72-Day First-Principles & AI-Infused Full-Stack Engineering Lab with interactive HTML5 Canvas simulations and dual-mode PRACTICE=1 arenas",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "portal": "node scripts/update-portal.mjs",
+    "portal:check": "node scripts/update-portal.mjs --check",
+    "validate:repo": "node scripts/validate-repo.mjs",
+    "validate:days": "node scripts/validate-day.mjs --all",
+    "test:scripts": "node --test scripts/tests/scripts.test.mjs",
+    "test": "npm run validate:repo && npm run test:scripts && npm run validate:days && npm run portal:check"
+  }
+}

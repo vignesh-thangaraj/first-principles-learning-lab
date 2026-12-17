@@ -1,0 +1,252 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  ALLOWED_DIFFICULTIES,
+  ALLOWED_DOMAINS,
+  ALLOWED_LANGUAGES,
+  ALLOWED_MODES,
+  ALLOWED_REPOS,
+  findFilesRecursive,
+  getRepoRoot,
+  listDayDirs,
+  parseCliArgs,
+  runCommand,
+} from "./lib/utils.mjs";
+
+const REQUIRED_FP_SECTIONS = [
+  { label: "Section 1 (Fundamental Problem & Constraints)", regex: /^##\s+1\.\s+/m },
+  { label: "Section 2 (Core Invariants & Specification)", regex: /^##\s+2\.\s+/m },
+  { label: "Section 3 (Architecture & Data Flow)", regex: /^##\s+3\.\s+/m },
+  { label: "Section 4 (Built-From-Scratch Boundaries & Trade-offs)", regex: /^##\s+4\.\s+/m },
+  { label: "Section 5 (Code Walkthrough)", regex: /^##\s+5\.\s+/m },
+  { label: "Section 6 (Edge Cases & Failure Modes)", regex: /^##\s+6\.\s+/m },
+  { label: "Section 7 (Primary References & Further Exploration)", regex: /^##\s+7\.\s+/m },
+];
+
+const DISALLOWED_DOC_PATTERNS = [
+  { label: "Unreplaced template placeholder", regex: /\{\{(DAY|TITLE|QUESTION|MODE|MODE_ICON|DOMAIN|DIFFICULTY|LANGUAGE|CODING_TRACK)\}\}/ },
+  { label: "Placeholder TODO text", regex: /\bTODO:\s*Replace with/i },
+  { label: "Substack redirect leak", regex: /substack\.com\/redirect/i },
+  { label: "Paid newsletter CTA leak", regex: /Upgrade to paid/i },
+];
+
+export function resolveDayPath(target, repoRoot = getRepoRoot()) {
+  if (!target) throw new Error("Missing day path (e.g., days/d01-cpu-cache-memory)");
+  if (path.isAbsolute(target) && fs.existsSync(target)) return target;
+  const direct = path.resolve(repoRoot, target);
+  if (fs.existsSync(direct)) return direct;
+  const underDays = path.resolve(repoRoot, "days", target);
+  if (fs.existsSync(underDays)) return underDays;
+  throw new Error(`Day directory not found: ${target}`);
+}
+
+function checkLocalLinks(markdown, filename, dayDir, errors) {
+  const linkRegex = /\[[^\]]+\]\(([^)]+)\)/g;
+  let match;
+  while ((match = linkRegex.exec(markdown)) !== null) {
+    const rawTarget = match[1].trim();
+    if (!rawTarget || /^(https?:|mailto:|#)/i.test(rawTarget)) continue;
+    const relTarget = rawTarget.split("#")[0];
+    if (!relTarget) continue;
+    const resolved = path.resolve(dayDir, relTarget);
+    if (!fs.existsSync(resolved)) {
+      errors.push(`${filename} contains broken local link: ${rawTarget}`);
+    }
+  }
+}
+
+function validateMeta(meta, folderName, errors) {
+  const req = [
+    "day", "dayNumber", "week", "phase", "mode", "slug", "folder", "date",
+    "title", "domain", "difficulty", "language", "repoTarget", "summary",
+    "corePrinciples", "fromScratchPrimitives", "forbiddenShortcuts",
+    "hasCanvasLab", "hasPracticeStarter", "dsaTopic", "entryPoints",
+  ];
+  for (const field of req) {
+    if (meta[field] === undefined || meta[field] === null) {
+      errors.push(`DAY_META.json missing required field "${field}"`);
+    }
+  }
+  if (!/^D\d{2}$/.test(meta.day || "")) errors.push(`DAY_META.json invalid "day" (${meta.day})`);
+  if (!Number.isInteger(meta.dayNumber) || meta.dayNumber < 1 || meta.dayNumber > 72) {
+    errors.push(`DAY_META.json "dayNumber" must be 1..72`);
+  }
+  if (meta.folder !== folderName) errors.push(`DAY_META.json "folder" must match directory (${folderName})`);
+  if (!ALLOWED_MODES.has(meta.mode)) errors.push(`DAY_META.json invalid "mode" (${meta.mode})`);
+  if (!ALLOWED_DOMAINS.has(meta.domain)) errors.push(`DAY_META.json invalid "domain" (${meta.domain})`);
+  if (!ALLOWED_DIFFICULTIES.has(meta.difficulty)) errors.push(`DAY_META.json invalid "difficulty" (${meta.difficulty})`);
+  if (!ALLOWED_LANGUAGES.has(meta.language)) errors.push(`DAY_META.json invalid "language" (${meta.language})`);
+  if (!ALLOWED_REPOS.has(meta.repoTarget)) errors.push(`DAY_META.json invalid "repoTarget" (${meta.repoTarget})`);
+  if (typeof meta.summary !== "string" || meta.summary.trim().length < 15 || /^TODO/i.test(meta.summary)) {
+    errors.push(`DAY_META.json "summary" must be a real summary (>=15 chars, no TODO)`);
+  }
+  if (!Array.isArray(meta.corePrinciples) || meta.corePrinciples.length < 2 || meta.corePrinciples.some((p) => /^TODO/i.test(p))) {
+    errors.push(`DAY_META.json "corePrinciples" must list 2..6 real principles (no TODO)`);
+  }
+}
+
+export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}) {
+  const folderName = path.basename(dayDir);
+  const errors = [];
+  const notes = [];
+
+  if (!fs.existsSync(dayDir)) {
+    return { ok: false, folder: folderName, meta: null, errors: [`Directory not found: ${dayDir}`], notes };
+  }
+
+  for (const f of ["README.md", "FIRST_PRINCIPLES.md", "DAY_META.json", "package.json", "lab/index.html"]) {
+    if (!fs.existsSync(path.join(dayDir, f))) errors.push(`Missing required file: ${f}`);
+  }
+  for (const d of ["src", "practice/starter", "tests", "demo"]) {
+    const full = path.join(dayDir, d);
+    if (!fs.existsSync(full) || findFilesRecursive(full).length === 0) {
+      errors.push(`Directory ${d}/ must exist and contain at least one file`);
+    }
+  }
+
+  let meta = null;
+  const metaPath = path.join(dayDir, "DAY_META.json");
+  if (fs.existsSync(metaPath)) {
+    try {
+      meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+      validateMeta(meta, folderName, errors);
+    } catch (err) {
+      errors.push(`Invalid JSON in DAY_META.json: ${err.message}`);
+    }
+  }
+
+  // Validate lab/index.html (zero CDN + interactive canvas/svg + inline script)
+  const labPath = path.join(dayDir, "lab", "index.html");
+  if (fs.existsSync(labPath)) {
+    const lab = fs.readFileSync(labPath, "utf8");
+    if (lab.trim().length < 600) errors.push(`lab/index.html is too short (${lab.trim().length} chars; min 600)`);
+    if (/(?:src|href)\s*=\s*["']https?:\/\//i.test(lab)) {
+      errors.push("lab/index.html must be 100% self-contained with zero external CDN links");
+    }
+    if (!/<(canvas|svg)\b/i.test(lab)) errors.push("lab/index.html must contain an interactive <canvas> or <svg>");
+    if (!/<script\b/i.test(lab)) errors.push("lab/index.html must contain inline <script>");
+    for (const pat of DISALLOWED_DOC_PATTERNS) {
+      if (pat.regex.test(lab)) errors.push(`lab/index.html contains ${pat.label}`);
+    }
+  }
+
+  // Validate FIRST_PRINCIPLES.md
+  const fpPath = path.join(dayDir, "FIRST_PRINCIPLES.md");
+  if (fs.existsSync(fpPath)) {
+    const fp = fs.readFileSync(fpPath, "utf8");
+    if (fp.trim().length < 1200) errors.push(`FIRST_PRINCIPLES.md too short (${fp.trim().length} chars; min 1200)`);
+    for (const sec of REQUIRED_FP_SECTIONS) {
+      if (!sec.regex.test(fp)) errors.push(`FIRST_PRINCIPLES.md missing ${sec.label}`);
+    }
+    if (!/```mermaid\b/.test(fp)) errors.push("FIRST_PRINCIPLES.md must contain at least one ```mermaid diagram");
+    checkLocalLinks(fp, "FIRST_PRINCIPLES.md", dayDir, errors);
+    for (const pat of DISALLOWED_DOC_PATTERNS) {
+      if (pat.regex.test(fp)) errors.push(`FIRST_PRINCIPLES.md contains ${pat.label}`);
+    }
+  }
+
+  // Validate README.md
+  const readmePath = path.join(dayDir, "README.md");
+  if (fs.existsSync(readmePath)) {
+    const readme = fs.readFileSync(readmePath, "utf8");
+    if (readme.trim().length < 200) errors.push("README.md too short (min 200 chars)");
+    checkLocalLinks(readme, "README.md", dayDir, errors);
+    for (const pat of DISALLOWED_DOC_PATTERNS) {
+      if (pat.regex.test(readme)) errors.push(`README.md contains ${pat.label}`);
+    }
+  }
+
+  // Validate package.json & forbidden shortcuts
+  const pkgPath = path.join(dayDir, "package.json");
+  if (fs.existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+      if (!pkg.scripts?.test) errors.push("package.json missing scripts.test");
+      if (!pkg.scripts?.["test:practice"]) errors.push("package.json missing scripts.test:practice");
+      if (!pkg.scripts?.demo) errors.push("package.json missing scripts.demo");
+      const deps = Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) });
+      for (const forbidden of meta?.forbiddenShortcuts ?? []) {
+        if (deps.includes(forbidden)) errors.push(`package.json imports forbidden shortcut "${forbidden}"`);
+      }
+    } catch (err) {
+      errors.push(`Invalid JSON in package.json: ${err.message}`);
+    }
+  }
+
+  // Run reference tests, practice smoke load, and demo
+  if (errors.length === 0) {
+    if (!skipTests) {
+      const tRes = runCommand("npm", ["test"], { cwd: dayDir });
+      if (tRes.status !== 0) {
+        errors.push(`npm test failed (exit ${tRes.status}): ${(tRes.stderr || tRes.stdout).slice(0, 600)}`);
+      } else {
+        notes.push("tests OK");
+      }
+
+      // Verify practice mode loads cleanly (TODO assertion failures expected; syntax/import crashes fail!)
+      const pRes = runCommand("npm", ["run", "test:practice"], { cwd: dayDir });
+      const combined = `${pRes.stdout}\n${pRes.stderr}`;
+      if (/\b(SyntaxError|ERR_MODULE_NOT_FOUND|ReferenceError)\b/.test(combined)) {
+        errors.push(`npm run test:practice had syntax/import error: ${combined.slice(0, 600)}`);
+      } else {
+        notes.push("practice arena loads cleanly");
+      }
+    }
+    if (!skipDemo) {
+      const dRes = runCommand("npm", ["run", "demo"], { cwd: dayDir });
+      if (dRes.status !== 0) {
+        errors.push(`npm run demo failed (exit ${dRes.status}): ${(dRes.stderr || dRes.stdout).slice(0, 500)}`);
+      } else {
+        notes.push("demo OK");
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, folder: folderName, meta, errors, notes };
+}
+
+function main() {
+  const { positional, flags } = parseCliArgs(process.argv.slice(2));
+  if (flags.help) {
+    console.log("Usage: node scripts/validate-day.mjs <days/d01-... | --all> [--skip-tests] [--skip-demo]");
+    process.exit(0);
+  }
+  const repoRoot = typeof flags.repo === "string" ? getRepoRoot(flags.repo) : getRepoRoot();
+  const skipTests = Boolean(flags["skip-tests"]);
+  const skipDemo = Boolean(flags["skip-demo"]);
+
+  let targets = [];
+  if (flags.all) {
+    const dirs = listDayDirs(repoRoot);
+    if (dirs.length === 0) {
+      console.log("No days published under days/ yet. Nothing to validate.");
+      process.exit(0);
+    }
+    targets = dirs.map((d) => d.dir);
+  } else {
+    if (positional.length === 0) {
+      console.error("Specify a day directory or --all");
+      process.exit(1);
+    }
+    targets = positional.map((p) => resolveDayPath(p, repoRoot));
+  }
+
+  let failed = false;
+  for (const dir of targets) {
+    const res = validateDay(dir, { skipTests, skipDemo });
+    if (res.ok) {
+      console.log(`PASS  days/${res.folder}${res.notes.length ? ` (${res.notes.join("; ")})` : ""}`);
+    } else {
+      failed = true;
+      console.error(`FAIL  days/${res.folder}`);
+      for (const err of res.errors) console.error(`  - ${err}`);
+    }
+  }
+  process.exit(failed ? 1 : 0);
+}
+
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) main();
