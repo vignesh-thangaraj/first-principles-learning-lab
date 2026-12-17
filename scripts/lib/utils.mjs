@@ -139,9 +139,12 @@ export function parseGithubPagesUrl(remoteUrl) {
 
 export function runCommand(cmd, args, options = {}) {
   const { cwd, timeoutMs = 60_000, env } = options;
+  // Clear NODE_TEST_CONTEXT so nested `node --test` runs report real exit codes on Node 22+
+  const childEnv = { ...(env ?? process.env) };
+  delete childEnv.NODE_TEST_CONTEXT;
   const res = spawnSync(cmd, args, {
     cwd,
-    env: env ?? process.env,
+    env: childEnv,
     encoding: "utf8",
     timeout: timeoutMs,
     maxBuffer: 10 * 1024 * 1024,
