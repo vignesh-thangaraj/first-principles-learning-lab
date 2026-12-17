@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 / The cost of a read</title>
+<style>
+:root{--bg:#101622;--panel:#192333;--ink:#edf4ff;--line:#394962;--a:#68e5c4;--b:#a9bfff;--c:#ffac80;color-scheme:dark}
+[data-theme=light]{--bg:#eef2f6;--panel:white;--ink:#16253b;--line:#ccd7e3;--a:#006955;--b:#354faf;--c:#aa4008;color-scheme:light}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui;margin:4vh auto;max-width:890px;padding:0 14px 10vh}
+section{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(14px,3vw,32px);margin:20px 0}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:clamp(32px,6vw,60px);letter-spacing:-.05em;margin:.35em 0;line-height:1.1}
+h2{margin:0;font-size:22px}
+b,output,a,header{color:var(--a)}
+header,output,code{font: bold 15px/1.6 monospace}
+button,select,textarea{background:var(--bg);color:inherit;border:1px solid var(--line);padding:10px;border-radius:9px;font:inherit;margin:4px 4px 4px 0}
+button{cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
+textarea,canvas{width:100%;box-sizing:border-box}
+canvas{height:256px;display:block}
+input{accent-color:var(--a);vertical-align:middle;max-width:100%}
+output{display:block;margin-top:10px}
+</style>
+<header>01 / 72 &nbsp; EXECUTION PHYSICS <button id="theme">Light / dark</button></header>
+<h1>The cost of a read</h1>
+<section><h2>01 · Bet your intuition</h2>
+<p>You need 64 integers. One scan reads adjacent slots. Another follows links across 16 scattered lines. Which needs fewer trips to RAM from a cold start?</p>
+<div id="bet"></div></section>
+<main hidden>
+<section><h2>02 · Follow the bytes</h2>
+<p>Try stride 16, then switch to linked nodes. Can you keep the L1 miss rate below 10% at 64 reads?</p>
+<nav><select id="layout" aria-label="Access pattern"><option>Row-major array</option><option>Linked nodes</option></select>
+<label>Stride <input id="step" type="range" min="1" max="16" value="1"> <b id="size"></b></label></nav>
+<button id="fix" aria-pressed="false">Apply First-Principles Fix</button>
+<output id="metrics" aria-live="polite"></output>
+<canvas id="map" aria-label="Cache line IDs and read history colored by serving level"></canvas>
+<nav><label>Read <input id="count" type="range" min="1" max="64" value="64"></label><button id="next">Step +1</button></nav>
+<p id="trace"></p>
+<details><summary>How the model works</summary>
+<p>Each numbered block holds sixteen 4-byte integers. The array advances by the stride in slots. Linked nodes visit lines in shuffled order, advancing by the stride in that order (even strides can revisit a subset), wrapping through 16 lines. The fix repacks the requested values in traversal order and reads with stride one. Packing cost is excluded.</p>
+<p>Each read costs 4 cycles from L1, 14 from L2 or 180 from RAM. These are teaching weights. Both caches keep recently used lines first and evict the oldest. The model skips L3, prefetching, overlapping loads and address translation. Rewind to read 1 to see a cold cache.</p></details>
+</section>
+<section><h2>03 · Check the invariant</h2><div id="quiz"></div></section>
+<section><h2>04 · Morning coding bridge</h2>
+<p>Two linear walks can spend different amounts of time waiting for data. Benchmark both and compare reads and sums before comparing time.</p>
+<p>For sorted [1, 3, 6, 9] and target 10, brute force may revisit the same values in many pairs. Change the target to 8. Which endpoint can you rule out for every possible partner in one comparison?</p>
+<a href="../practice/starter/">Open the starter folder</a> · Run <code>npm run test:practice</code> from the day directory.</section>
+<section><h2>05 · Blank-sheet boss</h2>
+<p>Sketch a stack frame pointing into the heap. Derive the cold misses for 64 packed integers versus stride 16. Explain why a linked walk can stall, then prove one safe move in sorted pair search.</p>
+<textarea rows="6" aria-label="Boss answer" id="notes"></textarea>
+<button id="copy">Copy Boss Answer</button><span id="status"></span></section>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const key = 'fp_lab_D01'
+let state = {}
+try { state = JSON.parse(localStorage.getItem(key)) || {} } catch {}
+function save(){
+  try { localStorage.setItem(key,JSON.stringify(state)) }
+  catch { $('status').textContent='Storage unavailable. Copy your notes before leaving.' }
+}
+function ask(parent,id,title,choices,correct,why){
+  const box = document.createElement('div')
+  $(parent).append(box)
+  if(title) box.append(Object.assign(document.createElement('p'),{textContent:title}))
+  const answer = document.createElement('output')
+  function choose(i){
+    state[id]=i
+    save()
+    for(const [j,button] of [...box.querySelectorAll('button')].entries()){
+      button.setAttribute('aria-pressed',i===j)
+      button.disabled = id==='prediction'
+    }
+    answer.textContent=(i===correct?'Intuition Verified. ':'Myth Busted. ')+why
+    if(id==='prediction'){
+      document.querySelector('main').hidden=false
+      draw()
+    }
+  }
+  choices.forEach((text,i)=>{
+    const button=document.createElement('button')
+    button.textContent=text
+    button.onclick=()=>choose(i)
+    box.append(button)
+  })
+  box.append(answer)
+  if(Number.isInteger(state[id])) choose(state[id])
+}
+const order=[8,2,13,6,1,11,4,15,0,9,3,12,7,14,5,10]
+let fixed=false
+function draw(){
+  if(document.querySelector('main').hidden) return
+  const n=+$('count').value, step=fixed?1:+$('step').value
+  const linked=!fixed && $('layout').selectedIndex===1
+  $('size').textContent=step
+  const l1=[],l2=[],history=[]
+  function touch(cache,line,capacity){
+    if(cache.includes(line)) cache.splice(cache.indexOf(line),1)
+    cache.unshift(line)
+    cache.length=Math.min(cache.length,capacity)
+  }
+  let cycles=0,miss=0,line
+  for(let i=0;i<n;i++){
+    line=linked?order[i*step%16]:Math.floor(i*step/16)
+    const level=l1.includes(line)?0:l2.includes(line)?1:2
+    history.push(level)
+    cycles+=[4,14,180][level]
+    if(level) miss++
+    touch(l1,line,4)
+    touch(l2,line,16)
+  }
+  $('metrics').textContent='L1 misses '+(100*miss/n).toFixed(1)+'%  ·  '+(cycles/n).toFixed(1)+' cycles/read  ·  '+cycles+' cycles total'
+  const canvas=$('map'), w=canvas.clientWidth, ratio=window.devicePixelRatio||1
+  canvas.width=w*ratio
+  canvas.height=256*ratio
+  const ctx=canvas.getContext('2d')
+  ctx.scale(ratio,ratio)
+  const colors=['a','b','c','ink','line','panel'].map(k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim())
+  function label(text,x,y,color=3){
+    ctx.fillStyle=colors[color]
+    ctx.font='bold 13px monospace'
+    ctx.fillText(text,x,y)
+  }
+  const names=['L1','L2','RAM']
+  names.forEach((name,i)=>label(name+' × '+history.filter(x=>x===i).length,i*w/3,24,i))
+  function row(cache,y,level){
+    label(names[level],0,y+17,level)
+    const width=(w-32)/8
+    for(let i=0;i<(level?16:4);i++){
+      const x=32+i%8*width, top=y+Math.floor(i/8)*30
+      ctx.fillStyle=colors[cache[i]===undefined?4:level]
+      ctx.fillRect(x,top,width-3,26)
+      if(cache[i]!==undefined) label(String(cache[i]),x+4,top+17,5)
+    }
+  }
+  row(l1,42,0)
+  row(l2,80,1)
+  label('Read history / oldest first',0,166)
+  for(let i=0;i<64;i++){
+    ctx.fillStyle=colors[history[i]??4]
+    ctx.fillRect(i%16*w/16,178+Math.floor(i/16)*19,w/16-3,15)
+  }
+  $('trace').textContent='Read '+n+' → line '+line+' → '+names[history.at(-1)]+'. Newest line at left. '+(fixed?'Packed in traversal order.':linked?'Each node supplies the next address.':'Each step advances '+step*4+' bytes.')
+}
+$('theme').onclick=()=>{
+  const root=document.documentElement
+  root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'
+  draw()
+}
+$('fix').onclick=()=>{
+  fixed=!fixed
+  $('fix').setAttribute('aria-pressed',fixed)
+  $('step').disabled=$('layout').disabled=fixed
+  draw()
+}
+for(const id of ['step','layout','count']) $(id).oninput=draw
+$('next').onclick=()=>{
+  $('count').value=+$('count').value%64+1
+  draw()
+}
+window.addEventListener('resize',draw)
+ask('bet','prediction','',['Adjacent','Linked','Same'],0,'An aligned packed scan fetches four lines. The scattered walk needs sixteen before reuse.')
+ask('quiz','q1','Remove adjacency. What happens at stride 16 in the array?',['One new line per read','Same reuse'],0,'Sixteen slots span all 64 bytes of a line.')
+ask('quiz','q2','Remove L2. Where does an L1 miss go in this model?',['Registers','RAM'],1,'Without another cache, the model must fetch from memory.')
+ask('quiz','q3','Remove sorted order. Is endpoint elimination still safe?',['Yes','No'],1,'In [4, 9, 1] targeting 13, discarding 4 after seeing 5 loses the solution.')
+$('notes').value=state.notes||''
+$('notes').oninput=()=>{state.notes=$('notes').value;save()}
+$('copy').onclick=async()=>{
+  try {await navigator.clipboard.writeText($('notes').value);$('status').textContent='Copied'}
+  catch {$('notes').select();$('status').textContent='Selection ready. Press Ctrl+C or ⌘C.'}
+}
+</script>
+</html>

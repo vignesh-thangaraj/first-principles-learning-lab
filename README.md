@@ -18,13 +18,13 @@ Every day lives in its own zero-dependency folder under `days/` with:
 ## 72-Day Progress Index
 
 <!-- DAY_STATS_START -->
-**Published Days:** 0 / 72 · **Interactive Canvas Labs:** 0 · **Last Updated:** _Not yet populated_
+**Published Days:** 1 / 72 · **Interactive Canvas Labs:** 1 · **Last Updated:** 2026-12-17
 <!-- DAY_STATS_END -->
 
 <!-- DAY_INDEX_START -->
 | Day | Mode | Topic | Domain | Lang | Interactive Lab & Docs |
 |---|---|---|---|---|---|
-| — | — | _No days published yet. Message **First Principles learning path** with `"Build Day 01"` to launch!_ | — | — | — |
+| **D01** | 🎮 `interactive-lecture` | CPU, Cache Lines, Stack & Heap | OS & Runtime | JavaScript | [Canvas Lab](days/d01-cpu-cache-memory/lab/index.html) · [Principles](days/d01-cpu-cache-memory/FIRST_PRINCIPLES.md) · [Code](days/d01-cpu-cache-memory/) |
 <!-- DAY_INDEX_END -->
 
 ---
