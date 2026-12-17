@@ -35,7 +35,7 @@ export function renderReadmeSections(published) {
     return {
       stats: "**Published Days:** 0 / 72 · **Interactive Explainers:** 0 · **Last Updated:** _Not yet populated_",
       table: [
-        "| Day | Mode | Topic | Domain | Lang | Studio Links |",
+        "| Day | Mode | Topic | Domain | Difficulty · Lang | Studio Links |",
         "|---|---|---|---|---|---|",
         '| — | — | _No days published yet. Message **First Principles learning path** with `"Build Day 01"` to launch!_ | — | — | — |',
       ].join("\n"),
@@ -47,20 +47,29 @@ export function renderReadmeSections(published) {
   const stats = `**Published Days:** ${published.length} / 72 · **Interactive Explainers:** ${expCount} · **Last Updated:** ${latestDate}`;
 
   const rows = [
-    "| Day | Mode | Topic | Domain | Lang | Studio Links |",
+    "| Day | Mode | Topic | Domain | Difficulty · Lang | Studio Links |",
     "|---|---|---|---|---|---|",
   ];
 
-  for (const { folder, meta } of published) {
+  for (const { folder, dir, meta } of published) {
     const icon = MODE_ICONS[meta.mode] || "";
     const links = [
       `[▶ Play Explainer](${PAGES_BASE}/days/${folder}/explainer/)`,
       `[Why & Guide](days/${folder}/README.md)`,
       `[Learning](days/${folder}/learning/)`,
       `[Lab](days/${folder}/lab/PRACTICE.md)`,
-    ].join(" · ");
+    ];
+    if (fs.existsSync(path.join(dir, "lab", "BOSS_FIGHT.md"))) {
+      links.push(`[Boss Fight](days/${folder}/lab/BOSS_FIGHT.md)`);
+    }
+    if (fs.existsSync(path.join(dir, "lab", "DECOMP_BRIEF.md"))) {
+      links.push(`[Decomp Brief](days/${folder}/lab/DECOMP_BRIEF.md)`);
+    }
+    if (fs.existsSync(path.join(dir, "FLAGSHIP_INTEGRATION.md"))) {
+      links.push(`[Flagship](days/${folder}/FLAGSHIP_INTEGRATION.md)`);
+    }
     rows.push(
-      `| **${escapePipe(meta.day)}** | ${icon} \`${escapePipe(meta.mode)}\` | ${escapePipe(meta.title)} | ${escapePipe(meta.domain)} | ${escapePipe(meta.language)} | ${links} |`,
+      `| **${escapePipe(meta.day)}** | ${icon} \`${escapePipe(meta.mode)}\` | ${escapePipe(meta.title)} | ${escapePipe(meta.domain)} | ${escapePipe(meta.difficulty)} · ${escapePipe(meta.language)} | ${links.join(" · ")} |`,
     );
   }
 
@@ -69,7 +78,7 @@ export function renderReadmeSections(published) {
 
 export function renderPortalHtml(curriculum, published) {
   const pubMap = {};
-  for (const { folder, meta } of published) {
+  for (const { folder, dir, meta } of published) {
     pubMap[meta.day] = {
       folder,
       date: meta.date,
@@ -77,13 +86,16 @@ export function renderPortalHtml(curriculum, published) {
       guideUrl: `${GH_BASE}/tree/main/days/${folder}`,
       learningUrl: `${GH_BASE}/tree/main/days/${folder}/learning`,
       labUrl: `${GH_BASE}/blob/main/days/${folder}/lab/PRACTICE.md`,
+      bossUrl: fs.existsSync(path.join(dir, "lab", "BOSS_FIGHT.md")) ? `${GH_BASE}/blob/main/days/${folder}/lab/BOSS_FIGHT.md` : null,
+      decompUrl: fs.existsSync(path.join(dir, "lab", "DECOMP_BRIEF.md")) ? `${GH_BASE}/blob/main/days/${folder}/lab/DECOMP_BRIEF.md` : null,
+      flagshipUrl: fs.existsSync(path.join(dir, "FLAGSHIP_INTEGRATION.md")) ? `${GH_BASE}/blob/main/days/${folder}/FLAGSHIP_INTEGRATION.md` : null,
     };
   }
 
   const compactDays = curriculum.days.map((d) => ({
     d: d.day, n: d.dayNumber, w: d.week, wt: d.weekTitle, p: d.phase,
     m: d.mode, mi: d.modeIcon, t: d.title, q: d.question, k: d.primitives,
-    c: d.codingTrack, dom: d.domain, lang: d.language, repo: d.repoTarget,
+    c: d.codingTrack, dom: d.domain, diff: d.difficulty, lang: d.language, repo: d.repoTarget,
     pub: pubMap[d.day] || null,
   }));
 
@@ -120,6 +132,7 @@ export function renderPortalHtml(curriculum, published) {
     .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); display: inline-block; }
     .badge-live { color: var(--success); border-color: var(--success); }
     .badge-primary { color: var(--primary); border-color: var(--primary); }
+    .badge-warn { color: var(--warning); border-color: var(--warning); }
     .fog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
     .fog-node { text-align: left; background: var(--card-alt); border: 1px dashed var(--border); border-radius: 12px; padding: 12px; color: var(--fg); cursor: pointer; display: grid; gap: 6px; }
     .fog-node.active { border-style: solid; border-color: var(--warning); }
@@ -148,10 +161,10 @@ export function renderPortalHtml(curriculum, published) {
       <div>
         <div class="row" style="justify-content:flex-start; gap:8px;">
           <span class="badge badge-live">FINAL FROZEN v5.1 · 3-ZONE STUDIO</span>
-          <span class="muted">Why (Notion README) · Input-Driven Explainer · Learning · Practice Lab</span>
+          <span class="muted">Predict-Run-Explain · Notion Guide · Reference Code · Compare Gap Lab</span>
         </div>
         <h1 style="margin:6px 0 4px; font-size:22px;">First-Principles Learning Lab</h1>
-        <p class="muted" style="margin:0;">Every published day lights up with its input-driven Canvas Explainer, Notion-style Why/Real-World guide, reference code, and plug-and-play Practice Lab.</p>
+        <p class="muted" style="margin:0;">Every published day lights up with its Predict-Run-Explain Canvas studio, consolidated Notion-style guide, verified reference code, and plug-and-play Practice Lab. Self-assessment is stored locally in your browser separately from automated test results.</p>
       </div>
       <div class="controls">
         <button id="btn-theme" type="button">Light / Dark</button>
@@ -162,8 +175,8 @@ export function renderPortalHtml(curriculum, published) {
 
     <section class="kpis">
       <div class="kpi"><div class="muted">Published Studios</div><div id="k-pub" class="kpi-val">0 / 72</div><div class="muted">Auto-synced via publish-day.mjs</div></div>
-      <div class="kpi"><div class="muted">Black Boxes Cleared (L1+)</div><div id="k-l1" class="kpi-val" style="color:var(--warning);">0 / 72</div><div class="muted">Derived on blank sheet</div></div>
-      <div class="kpi"><div class="muted">Lab Built &amp; Verified (L2)</div><div id="k-l2" class="kpi-val" style="color:var(--success);">0 / 72</div><div class="muted">lab:test green + lab:viz verified</div></div>
+      <div class="kpi"><div class="muted">Self-Assessed Derived (L1+)</div><div id="k-l1" class="kpi-val" style="color:var(--warning);">0 / 72</div><div class="muted">Separate from automated tests</div></div>
+      <div class="kpi"><div class="muted">Self-Assessed Transfer (L2)</div><div id="k-l2" class="kpi-val" style="color:var(--success);">0 / 72</div><div class="muted">Built, debugged &amp; transferred</div></div>
       <div class="kpi"><div class="muted">Morning Coding Track</div><div id="k-code" class="kpi-val" style="color:var(--primary);">0 / 72</div><div class="muted">DSA + Practical + 8 Mocks</div></div>
     </section>
 
@@ -219,7 +232,7 @@ export function renderPortalHtml(curriculum, published) {
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
     const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     const lvlOf = (d) => state.levels[d] || 0;
-    const lvlLabel = (l) => l === 2 ? "L2 · Lab Verified" : l === 1 ? "L1 · Derived" : "L0 · Black Box";
+    const lvlLabel = (l) => l === 2 ? "L2 · Built & Transferred" : l === 1 ? "L1 · Explained & Predicted" : "L0 · Unobserved";
 
     function render() {
       document.getElementById("k-pub").textContent = DAYS.filter(x => x.pub).length + " / 72";
@@ -254,7 +267,7 @@ export function renderPortalHtml(curriculum, published) {
         if (fm !== "all" && x.m !== fm) return false;
         if (fpub === "published" && !x.pub) return false;
         if (fpub === "upcoming" && x.pub) return false;
-        if (q && !(x.d + " " + x.t + " " + x.q + " " + x.k + " " + x.c + " " + x.dom).toLowerCase().includes(q)) return false;
+        if (q && !(x.d + " " + x.t + " " + x.q + " " + x.k + " " + x.c + " " + x.dom + " " + x.diff + " " + x.repo).toLowerCase().includes(q)) return false;
         return true;
       });
 
@@ -265,15 +278,19 @@ export function renderPortalHtml(curriculum, published) {
       }
       list.innerHTML = filtered.map(x => {
         const l = lvlOf(x.d);
+        const flagshipBadge = x.repo !== "first-principles-learning-lab" ? '<span class="badge badge-warn">' + esc(x.repo) + '</span>' : '';
         const linksHtml = x.pub
           ? '<a class="badge badge-live" href="' + x.pub.explainerUrl + '">▶ Play Input Explainer</a>' +
             '<a href="' + x.pub.guideUrl + '" target="_blank" rel="noreferrer">Why &amp; Guide (README)</a>' +
             '<a href="' + x.pub.learningUrl + '" target="_blank" rel="noreferrer">Learning Code</a>' +
-            '<a href="' + x.pub.labUrl + '" target="_blank" rel="noreferrer">Practice Lab</a>'
+            '<a href="' + x.pub.labUrl + '" target="_blank" rel="noreferrer">Practice Lab</a>' +
+            (x.pub.bossUrl ? '<a href="' + x.pub.bossUrl + '" target="_blank" rel="noreferrer">Boss Fight</a>' : '') +
+            (x.pub.decompUrl ? '<a href="' + x.pub.decompUrl + '" target="_blank" rel="noreferrer">Decomp Brief</a>' : '') +
+            (x.pub.flagshipUrl ? '<a href="' + x.pub.flagshipUrl + '" target="_blank" rel="noreferrer">Flagship Guide</a>' : '')
           : '<span class="muted">Upcoming — message bot: "Build ' + x.d + '"</span>';
         return '<article class="day-card ' + (x.pub ? 'published' : '') + '">' +
           '<div class="row">' +
-            '<div class="row" style="justify-content:flex-start;gap:8px;"><strong>' + x.d + '</strong><span class="badge">' + x.mi + ' ' + esc(x.m) + '</span><span class="muted">' + esc(x.dom) + ' · ' + esc(x.lang) + '</span></div>' +
+            '<div class="row" style="justify-content:flex-start;gap:8px;"><strong>' + x.d + '</strong><span class="badge">' + x.mi + ' ' + esc(x.m) + '</span><span class="muted">' + esc(x.dom) + ' · ' + esc(x.diff) + ' · ' + esc(x.lang) + '</span>' + flagshipBadge + '</div>' +
             '<button class="lvl-' + l + '" data-lvl="' + x.d + '">' + lvlLabel(l) + '</button>' +
           '</div>' +
           '<div style="font-weight:700;font-size:15px;">' + esc(x.t) + '</div>' +

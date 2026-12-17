@@ -20,6 +20,18 @@ const EXPECTED_MODES = {
   "boss-fight": 13,
 };
 
+const REQUIRED_TEMPLATES = [
+  "README.template.md",
+  "PRACTICE.template.md",
+  "explainer.template.html",
+  "explainer.template.svg",
+  "DAY_META.schema.json",
+  "DECOMP_BRIEF.template.md",
+  "ADR.template.md",
+  "BOSS_FIGHT.template.md",
+  "FLAGSHIP_INTEGRATION.template.md",
+];
+
 export function validateRepo(repoRoot = getRepoRoot()) {
   const errors = [];
   const check = (cond, msg) => { if (!cond) errors.push(msg); };
@@ -45,6 +57,7 @@ export function validateRepo(repoRoot = getRepoRoot()) {
     check(ALLOWED_DIFFICULTIES.has(item.difficulty), `${expectedDay}: invalid difficulty "${item.difficulty}"`);
     check(ALLOWED_LANGUAGES.has(item.language), `${expectedDay}: invalid language "${item.language}"`);
     check(ALLOWED_REPOS.has(item.repoTarget), `${expectedDay}: invalid repoTarget "${item.repoTarget}"`);
+    check(typeof item.primitives === "string" && item.primitives.length >= 10, `${expectedDay}: missing primitives`);
     check(typeof item.simulationSpec === "string" && item.simulationSpec.length >= 20, `${expectedDay}: missing simulationSpec`);
     check(typeof item.practiceSpec === "string" && item.practiceSpec.length >= 20, `${expectedDay}: missing practiceSpec`);
     modeCounts[item.mode] = (modeCounts[item.mode] ?? 0) + 1;
@@ -52,6 +65,21 @@ export function validateRepo(repoRoot = getRepoRoot()) {
 
   for (const [m, count] of Object.entries(EXPECTED_MODES)) {
     check(modeCounts[m] === count, `Mode ${m}: expected ${count}, got ${modeCounts[m] ?? 0}`);
+  }
+
+  // Course generation guide & shared instruction alignment
+  const guidePath = path.join(repoRoot, "docs", "learning-quality", "README.md");
+  const d01ExPath = path.join(repoRoot, "docs", "learning-quality", "day-01-example.md");
+  check(fs.existsSync(guidePath), "Missing docs/learning-quality/README.md");
+  check(fs.existsSync(d01ExPath), "Missing docs/learning-quality/day-01-example.md");
+
+  for (const docRel of ["AGENTS.md", "AGENT_SETUP.md", "skills/fp-learning-lab-builder/SKILL.md", "skills/fp-canvas-lecture/SKILL.md"]) {
+    const p = path.join(repoRoot, docRel);
+    check(fs.existsSync(p), `Missing shared instruction file: ${docRel}`);
+    if (fs.existsSync(p)) {
+      const txt = fs.readFileSync(p, "utf8");
+      check(txt.includes("docs/learning-quality/README.md"), `${docRel} must reference docs/learning-quality/README.md`);
+    }
   }
 
   const skillsRoot = path.join(repoRoot, "skills");
@@ -75,9 +103,24 @@ export function validateRepo(repoRoot = getRepoRoot()) {
     check(!/file:\/\/\/Users\//.test(raw), `skills/${d.name}/SKILL.md contains local file:// path`);
   }
 
+  for (const tpl of REQUIRED_TEMPLATES) {
+    check(fs.existsSync(path.join(repoRoot, "templates", tpl)), `Missing template: templates/${tpl}`);
+  }
+
+  const readmeTpl = fs.readFileSync(path.join(repoRoot, "templates", "README.template.md"), "utf8");
+  for (const ph of ["{{PRIMITIVES}}", "{{SIMULATION_SPEC}}", "{{PRACTICE_SPEC}}", "{{CODING_TRACK}}", "{{REPO_TARGET}}"]) {
+    check(readmeTpl.includes(ph), `templates/README.template.md must include ${ph}`);
+  }
+
+  const practiceTpl = fs.readFileSync(path.join(repoRoot, "templates", "PRACTICE.template.md"), "utf8");
+  for (const ph of ["{{PRACTICE_SPEC}}", "{{PRIMITIVES}}", "{{CODING_TRACK}}"]) {
+    check(practiceTpl.includes(ph), `templates/PRACTICE.template.md must include ${ph}`);
+  }
+
   const expTpl = fs.readFileSync(path.join(repoRoot, "templates", "explainer.template.html"), "utf8");
   check(!/<(?:script|link|img|iframe)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i.test(expTpl), "templates/explainer.template.html must have zero CDN assets");
   check(/<canvas\b/i.test(expTpl) && /<script\b/i.test(expTpl) && /<input\b/i.test(expTpl), "templates/explainer.template.html must include <canvas>, <input>, and <script>");
+  check(/predict/i.test(expTpl) && /assess/i.test(expTpl) && /data-preset/i.test(expTpl), "templates/explainer.template.html must include presets, prediction prompt, and self-assessment");
 
   const svgTpl = fs.readFileSync(path.join(repoRoot, "templates", "explainer.template.svg"), "utf8");
   check(/<svg\b/i.test(svgTpl) && /@keyframes/i.test(svgTpl) && !/<script\b/i.test(svgTpl), "templates/explainer.template.svg must be zero-JS animated SVG");
@@ -94,7 +137,7 @@ function main() {
     for (const e of res.errors) console.error(`  - ${e}`);
     process.exit(1);
   }
-  console.log(`PASS  curriculum.v5.1.json (72 days) + ${res.skillCount} isolated fp-* skills + 3-zone templates verified.`);
+  console.log(`PASS  curriculum.v5.1.json (72 days) + learning-quality guide + ${res.skillCount} isolated fp-* skills + ${REQUIRED_TEMPLATES.length} templates verified.`);
 }
 
 const isDirectRun =

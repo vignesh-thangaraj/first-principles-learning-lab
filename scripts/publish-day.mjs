@@ -20,13 +20,13 @@ function main() {
 
   const repoRoot = typeof flags.repo === "string" ? getRepoRoot(flags.repo) : getRepoRoot();
   const dayDir = resolveDayPath(positional[0], repoRoot);
-  const res = validateDay(dayDir);
+  const res = validateDay(dayDir, { repoRoot });
   if (!res.ok) {
     console.error(`Validation FAILED for days/${res.folder}:`);
     for (const err of res.errors) console.error(`  - ${err}`);
     process.exit(1);
   }
-  console.log(`PASS  days/${res.folder} (${res.notes.join("; ")})`);
+  console.log(`PASS  days/${res.folder} [${res.meta.mode} · ${res.meta.difficulty} · ${res.meta.language} · ${res.meta.repoTarget}] (${res.notes.join("; ")})`);
 
   updatePortal({ repoRoot });
   console.log("Updated README.md index and GitHub Pages index.html portal.");

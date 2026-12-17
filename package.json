@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "72-Day First-Principles & AI-Infused Full-Stack Engineering Lab with interactive HTML5 Canvas simulations and dual-mode PRACTICE=1 arenas",
+  "description": "72-Day First-Principles & AI-Infused Full-Stack Engineering Studio (v5.1) — Predict-Run-Explain Canvas, Notion-style guides, verified reference code, and Compare Gap practice labs (Node 22+ recommended for native TypeScript days)",
   "engines": {
     "node": ">=18.0.0"
   },

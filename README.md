@@ -20,9 +20,9 @@ Every day under `days/<slug>/` is organized into **3 clean learning zones**:
 <!-- DAY_STATS_END -->
 
 <!-- DAY_INDEX_START -->
-| Day | Mode | Topic | Domain | Lang | Studio Links |
+| Day | Mode | Topic | Domain | Difficulty · Lang | Studio Links |
 |---|---|---|---|---|---|
-| **D01** | 🎮 `interactive-lecture` | CPU, Cache Lines, Stack & Heap | OS & Runtime | JavaScript | [▶ Play Explainer](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d01-cpu-cache-memory/explainer/) · [Why & Guide](days/d01-cpu-cache-memory/README.md) · [Learning](days/d01-cpu-cache-memory/learning/) · [Lab](days/d01-cpu-cache-memory/lab/PRACTICE.md) |
+| **D01** | 🎮 `interactive-lecture` | CPU, Cache Lines, Stack & Heap | OS & Runtime | Foundational · JavaScript | [▶ Play Explainer](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d01-cpu-cache-memory/explainer/) · [Why & Guide](days/d01-cpu-cache-memory/README.md) · [Learning](days/d01-cpu-cache-memory/learning/) · [Lab](days/d01-cpu-cache-memory/lab/PRACTICE.md) |
 <!-- DAY_INDEX_END -->
 
 ---

@@ -44,6 +44,14 @@ function renderTemplate(templateContent, vars) {
   return out;
 }
 
+function parsePrimitivesList(raw) {
+  if (Array.isArray(raw)) return raw.map((s) => String(s).trim()).filter(Boolean);
+  return String(raw || "")
+    .split(/,(?![^()]*\))/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function languageSpec(language) {
   if (language === "Python") {
     return {
@@ -129,8 +137,18 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     fs.mkdirSync(path.join(dayDir, sub), { recursive: true });
   }
 
+  const spacedRecallBlock =
+    entry.week >= 2
+      ? `\n## Spaced-Repetition Recall (Earlier Weeks)\n\n1. **Week ${entry.week - 1} Recall:** Re-derive one core invariant from Week ${entry.week - 1} on blank paper and explain one failure mode.\n2. **Week ${Math.max(1, entry.week - 2)} Recall:** Apply an earlier primitive from Week ${Math.max(1, entry.week - 2)} under a changed constraint.\n`
+      : "";
+
   const vars = {
     DAY: entry.day,
+    DAY_NUMBER: entry.dayNumber,
+    WEEK: entry.week,
+    WEEK_TITLE: entry.weekTitle || `Week ${entry.week}`,
+    PHASE: entry.phase,
+    PHASE_TITLE: entry.phaseTitle || `Phase ${entry.phase}`,
     SLUG: entry.slug,
     TITLE: entry.title,
     QUESTION: entry.question || entry.primitives,
@@ -139,10 +157,27 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     DOMAIN: entry.domain,
     DIFFICULTY: entry.difficulty,
     LANGUAGE: entry.language,
+    REPO_TARGET: entry.repoTarget,
+    PRIMITIVES: entry.primitives,
+    SIMULATION_SPEC: entry.simulationSpec,
+    PRACTICE_SPEC: entry.practiceSpec,
     CODING_TRACK: entry.codingTrack,
+    EXISTING_CHALLENGE: entry.existingChallenge ?? "None",
+    SPACED_RECALL_BLOCK: spacedRecallBlock,
   };
 
   const lang = languageSpec(entry.language);
+  const entryPoints = { ...lang.entryPoints };
+  if (entry.mode === "fde-decomp-design") {
+    entryPoints.decompBrief = "lab/DECOMP_BRIEF.md";
+    entryPoints.adrTemplate = "lab/ADR_TEMPLATE.md";
+  }
+  if (entry.mode === "boss-fight") {
+    entryPoints.bossFight = "lab/BOSS_FIGHT.md";
+  }
+  if (entry.repoTarget !== "first-principles-learning-lab") {
+    entryPoints.flagshipIntegration = "FLAGSHIP_INTEGRATION.md";
+  }
 
   fs.writeFileSync(
     path.join(dayDir, "package.json"),
@@ -163,34 +198,32 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     difficulty: entry.difficulty,
     language: entry.language,
     repoTarget: entry.repoTarget,
+    existingChallenge: entry.existingChallenge ?? null,
+    learningQualityVersion: "1.0",
     summary: `TODO: Replace with 1-sentence first-principles summary for ${entry.day}: ${entry.title}`,
+    primitives: parsePrimitivesList(entry.primitives),
+    prerequisites: [],
+    preparesFor: [],
     corePrinciples: ["TODO: Principle 1", "TODO: Principle 2"],
     fromScratchPrimitives: ["TODO: Core primitive"],
     forbiddenShortcuts: [],
     hasInteractiveExplainer: true,
     hasLabPractice: true,
     dsaTopic: entry.codingTrack,
-    entryPoints: lang.entryPoints,
+    entryPoints,
   };
   fs.writeFileSync(path.join(dayDir, "DAY_META.json"), JSON.stringify(meta, null, 2) + "\n");
 
   const tplDir = path.join(repoRoot, "templates");
-  fs.writeFileSync(
-    path.join(dayDir, "README.md"),
-    renderTemplate(fs.readFileSync(path.join(tplDir, "README.template.md"), "utf8"), vars),
-  );
-  fs.writeFileSync(
-    path.join(dayDir, "assets", "explainer.svg"),
-    renderTemplate(fs.readFileSync(path.join(tplDir, "explainer.template.svg"), "utf8"), vars),
-  );
-  fs.writeFileSync(
-    path.join(dayDir, "explainer", "index.html"),
-    renderTemplate(fs.readFileSync(path.join(tplDir, "explainer.template.html"), "utf8"), vars),
-  );
-  fs.writeFileSync(
-    path.join(dayDir, "lab", "PRACTICE.md"),
-    renderTemplate(fs.readFileSync(path.join(tplDir, "PRACTICE.template.md"), "utf8"), vars),
-  );
+  const writeFromTemplate = (tplFile, destRelPath) => {
+    const raw = fs.readFileSync(path.join(tplDir, tplFile), "utf8");
+    fs.writeFileSync(path.join(dayDir, destRelPath), renderTemplate(raw, vars));
+  };
+
+  writeFromTemplate("README.template.md", "README.md");
+  writeFromTemplate("explainer.template.svg", path.join("assets", "explainer.svg"));
+  writeFromTemplate("explainer.template.html", path.join("explainer", "index.html"));
+  writeFromTemplate("PRACTICE.template.md", path.join("lab", "PRACTICE.md"));
 
   if (entry.language === "Python") {
     fs.writeFileSync(path.join(dayDir, "learning", "src", "__init__.py"), "");
@@ -217,7 +250,7 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     );
     fs.writeFileSync(
       path.join(dayDir, "lab", "viz_adapter.py"),
-      `import json, pathlib, sys\nROOT = pathlib.Path(__file__).resolve().parents[1]\npayload = json.loads(sys.stdin.read() or "{}")\nraw = [int(x) for x in str(payload.get("input", "1,2,3")).replace(",", " ").split() if x.lstrip("-").isdigit()]\nsys.path.insert(0, str(ROOT / "learning" / "src"))\nimport core as ref_core\nref_val = ref_core.solve(raw)\nres = {"reference": {"steps": [{"line": 3, "state": {"result": ref_val}, "caption": f"Reference result: {ref_val}", "items": raw, "activeIndex": 0}], "summary": {"result": ref_val}}}\nif payload.get("engine") in ("lab", "compare"):\n    sys.path.insert(0, str(ROOT / "lab" / "starter"))\n    import core as lab_core\n    try:\n        lab_val = lab_core.solve(raw)\n        res["lab"] = {"steps": [{"line": 3, "state": {"result": lab_val}, "caption": f"My Code result: {lab_val}", "items": raw, "activeIndex": 0}], "summary": {"result": lab_val}}\n        res["gapSummary"] = "Exact match!" if lab_val == ref_val else f"Gap: Reference={ref_val} vs My Code={lab_val}"\n    except Exception as exc:\n        res["error"] = str(exc)\nprint(json.dumps(res))\n`,
+      `import importlib.util, json, pathlib, sys\nROOT = pathlib.Path(__file__).resolve().parents[1]\npayload = json.loads(sys.stdin.read() or "{}")\nraw = [int(x) for x in str(payload.get("input", "1,2,3")).replace(",", " ").split() if x.lstrip("-").isdigit()]\n\ndef load_mod(name, file_path):\n    spec = importlib.util.spec_from_file_location(name, file_path)\n    mod = importlib.util.module_from_spec(spec)\n    spec.loader.exec_module(mod)\n    return mod\n\nref_core = load_mod("ref_core", ROOT / "learning" / "src" / "core.py")\nref_val = ref_core.solve(raw)\nres = {"reference": {"steps": [{"line": 3, "state": {"result": ref_val}, "caption": f"Reference result: {ref_val}", "items": raw, "activeIndex": 0}], "summary": {"result": ref_val}}}\nif payload.get("engine") in ("lab", "compare"):\n    lab_core = load_mod("lab_core", ROOT / "lab" / "starter" / "core.py")\n    try:\n        lab_val = lab_core.solve(raw)\n        res["lab"] = {"steps": [{"line": 3, "state": {"result": lab_val}, "caption": f"My Code result: {lab_val}", "items": raw, "activeIndex": 0}], "summary": {"result": lab_val}}\n    except Exception as exc:\n        res["error"] = str(exc)\nprint(json.dumps(res))\n`,
     );
   } else {
     const ext = entry.language === "TypeScript" ? "ts" : "js";
@@ -244,35 +277,19 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     );
     fs.writeFileSync(
       path.join(dayDir, "lab", "viz-adapter.mjs"),
-      `import path from "node:path";\nimport { fileURLToPath, pathToFileURL } from "node:url";\n\nconst __dirname = path.dirname(fileURLToPath(import.meta.url));\nconst dayRoot = path.resolve(__dirname, "..");\n\nexport async function runComparison({ input = "1, 2, 3", engine = "reference" } = {}) {\n  const items = String(input).split(/[,\\s]+/).map(Number).filter(Number.isFinite);\n  const refMod = await import(\`\${pathToFileURL(path.join(dayRoot, "learning/src/index.${ext}")).href}?t=\${Date.now()}\`);\n  const refVal = refMod.solve(items);\n  const out = { reference: { steps: [{ line: 3, state: { result: refVal }, caption: \`Reference result = \${refVal}\`, items, activeIndex: 0 }], summary: { result: refVal } } };\n  if (engine === "lab" || engine === "compare") {\n    const labMod = await import(\`\${pathToFileURL(path.join(dayRoot, "lab/starter/index.${ext}")).href}?t=\${Date.now()}\`);\n    const labVal = labMod.solve(items);\n    out.lab = { steps: [{ line: 3, state: { result: labVal }, caption: \`My Code result = \${labVal}\`, items, activeIndex: 0 }], summary: { result: labVal } };\n    out.gapSummary = refVal === labVal ? "Exact match with Reference!" : \`Gap detected: Reference=\${refVal} vs My Code=\${labVal}\`;\n  }\n  return out;\n}\n`,
+      `import path from "node:path";\nimport { fileURLToPath, pathToFileURL } from "node:url";\n\nconst __dirname = path.dirname(fileURLToPath(import.meta.url));\nconst dayRoot = path.resolve(__dirname, "..");\n\nexport async function runComparison({ input = "1, 2, 3", engine = "reference" } = {}) {\n  const items = String(input).split(/[,\\s]+/).map(Number).filter(Number.isFinite);\n  const refMod = await import(\`\${pathToFileURL(path.join(dayRoot, "learning/src/index.${ext}")).href}?t=\${Date.now()}\`);\n  const refVal = refMod.solve(items);\n  const out = { reference: { steps: [{ line: 3, state: { result: refVal }, caption: \`Reference result = \${refVal}\`, items, activeIndex: 0 }], summary: { result: refVal } } };\n  if (engine === "lab" || engine === "compare") {\n    const labMod = await import(\`\${pathToFileURL(path.join(dayRoot, "lab/starter/index.${ext}")).href}?t=\${Date.now()}\`);\n    const labVal = labMod.solve(items);\n    out.lab = { steps: [{ line: 3, state: { result: labVal }, caption: \`My Code result = \${labVal}\`, items, activeIndex: 0 }], summary: { result: labVal } };\n  }\n  return out;\n}\n`,
     );
   }
 
   if (entry.mode === "fde-decomp-design") {
-    fs.writeFileSync(
-      path.join(dayDir, "lab", "DECOMP_BRIEF.md"),
-      `# FDE Customer Decomposition Brief: ${entry.day} — ${entry.title}\n\n## Ambiguous Customer Pain\n\n${entry.question}\n`,
-    );
-    fs.writeFileSync(
-      path.join(dayDir, "lab", "ADR_TEMPLATE.md"),
-      `# ADR: ${entry.day} — ${entry.title}\n\n## Context\n\n## Decision\n\n## Trade-Offs & Risks\n`,
-    );
+    writeFromTemplate("DECOMP_BRIEF.template.md", path.join("lab", "DECOMP_BRIEF.md"));
+    writeFromTemplate("ADR.template.md", path.join("lab", "ADR_TEMPLATE.md"));
   }
   if (entry.mode === "boss-fight") {
-    const recallSection =
-      entry.week >= 2
-        ? `\n## Spaced-Repetition Recall (Earlier Weeks)\n\n1. Re-derive 1 core invariant from Week ${entry.week - 1} on blank paper.\n2. Re-derive 1 core invariant from Week ${Math.max(1, entry.week - 2)} on blank paper.\n`
-        : "";
-    fs.writeFileSync(
-      path.join(dayDir, "lab", "BOSS_FIGHT.md"),
-      `# Boss Fight Interrogation: ${entry.day} — ${entry.title}\n\n## 5 Adversarial Staff-Level Questions\n\n1. TODO\n${recallSection}`,
-    );
+    writeFromTemplate("BOSS_FIGHT.template.md", path.join("lab", "BOSS_FIGHT.md"));
   }
   if (entry.repoTarget !== "first-principles-learning-lab") {
-    fs.writeFileSync(
-      path.join(dayDir, "FLAGSHIP_INTEGRATION.md"),
-      `# Flagship Integration Guide (${entry.repoTarget})\n\nDocument how the primitive verified in \`learning/src/\` plugs into \`${entry.repoTarget}\`.\n`,
-    );
+    writeFromTemplate("FLAGSHIP_INTEGRATION.template.md", "FLAGSHIP_INTEGRATION.md");
   }
 
   return { dayDir, relPath: `days/${entry.slug}`, entry };
@@ -289,7 +306,7 @@ function main() {
   const entry = resolveDayEntry(target, repoRoot);
   if (flags.scaffold) {
     const res = scaffoldDay(entry, repoRoot);
-    console.log(`Scaffolded 3-zone day ${res.relPath} (${entry.day} · ${entry.modeIcon} ${entry.mode} · ${entry.language})`);
+    console.log(`Scaffolded 3-zone day ${res.relPath} (${entry.day} · ${entry.modeIcon} ${entry.mode} · ${entry.difficulty} · ${entry.language} · ${entry.repoTarget})`);
   } else {
     console.log(JSON.stringify(entry, null, 2));
   }

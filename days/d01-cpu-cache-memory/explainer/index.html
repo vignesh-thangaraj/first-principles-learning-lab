@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>D01 · CPU, Cache Lines, Stack &amp; Heap — Input-Driven Interactive Explainer</title>
+  <title>D01 · CPU, Cache Lines, Stack &amp; Heap — Predict-Run-Explain Interactive Studio</title>
   <style>
     :root[data-theme="dark"] {
       --bg: #0b0f17; --card: #141b29; --card-alt: #1b2436; --border: #2a3750;
@@ -30,7 +30,6 @@
     button { cursor: pointer; }
     button:hover { border-color: var(--primary); }
     button.primary, button.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
-    button.good { background: var(--success); color: #052e16; border-color: var(--success); font-weight: 700; }
     .input-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card-alt); border: 1px solid var(--border); }
     .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
     .studio { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 12px; }
@@ -46,12 +45,18 @@
     .kv { background: var(--card-alt); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; overflow: hidden; text-overflow: ellipsis; }
     .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card-alt); border: 1px solid var(--border); }
     .narrator { padding: 11px 14px; border-left: 3px solid var(--primary); background: var(--card-alt); border-radius: 6px; font-size: 13px; }
-    .gap-banner { padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--card-alt); font-size: 13px; }
+    .predict-box, .gap-banner, .diag-box, .vm-box {
+      padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--card-alt); font-size: 13px; display: grid; gap: 6px;
+    }
+    .predict-box { border-left: 3px solid var(--purple); }
+    .diag-box { border-left: 3px solid var(--warning); }
     .gap-ok { border-color: var(--success); }
     .gap-warn { border-color: var(--warning); }
     .gap-err { border-color: var(--error); }
     .muted { color: var(--muted); font-size: 12px; }
     .quiz-item { padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-alt); display: grid; gap: 8px; }
+    .assess-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
+    .assess-btn { text-align: left; display: grid; gap: 3px; padding: 9px 10px; }
     textarea { width: 100%; min-height: 98px; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; }
     code { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; color: var(--primary); }
   </style>
@@ -60,9 +65,9 @@
   <main class="wrap">
     <header class="card row">
       <div>
-        <span class="pill">D01 / 72 · 🎮 Input-Driven Interactive Explainer</span>
-        <h1 style="margin:6px 0 4px; font-size:22px;">CPU, Cache Lines, Stack &amp; Heap</h1>
-        <p class="muted" style="margin:0;">Type your own inputs, watch the real algorithm &amp; hardware execute with live code-line highlighting, then plug in your <code>lab/starter/</code> code via <code>npm run lab:viz</code> to Compare Gap!</p>
+        <span class="pill">D01 / 72 · 🎮 interactive-lecture · Foundational · JavaScript</span>
+        <h1 style="margin:6px 0 4px; font-size:22px;">CPU, Cache Lines, Stack, Heap &amp; Virtual Memory</h1>
+        <p class="muted" style="margin:0;">Predict first, vary layout/stride/cache size or custom inputs, scrub backward cleanly, and plug in your <code>lab/starter/</code> code via <code>npm run lab:viz</code> to inspect Compare Gap diagnostics!</p>
       </div>
       <div class="row">
         <a href="https://github.com/vignesh-thangaraj/first-principles-learning-lab/tree/main/days/d01-cpu-cache-memory" target="_blank" rel="noreferrer" class="pill">Why &amp; Guide (README)</a>
@@ -70,13 +75,12 @@
       </div>
     </header>
 
-    <!-- Main Interactive Google-Canvas Studio -->
+    <!-- Main Interactive Predict-Run-Explain Studio -->
     <section class="card">
-      <!-- Module Tabs + Plug-and-Play Engine Switcher -->
       <div class="row">
         <div id="mod-tabs" class="row" style="justify-content:flex-start;">
-          <button type="button" class="active" data-mod="0">Module 1 · CPU Cache Trace</button>
-          <button type="button" data-mod="1">Module 2 · Stack vs Heap</button>
+          <button type="button" class="active" data-mod="0">Module 1 · Cache &amp; Stride Layout</button>
+          <button type="button" data-mod="1">Module 2 · Stack, Heap &amp; Virtual Memory</button>
           <button type="button" data-mod="2">Module 3 · Two Pointers Order Match</button>
         </div>
         <div class="row" style="justify-content:flex-start;">
@@ -87,13 +91,49 @@
         </div>
       </div>
 
-      <!-- Dynamic Custom Input Bar -->
+      <!-- Dynamic Custom Input & Presets Bar -->
       <div id="input-bar" class="input-bar"></div>
 
-      <!-- Engine & Compare Gap Banner -->
-      <div id="gap-banner" class="gap-banner">
-        <strong>Reference Mode:</strong> Type any custom input above and hit <strong>Run Input</strong> or <strong>▶ Play</strong>. Run <code>npm run lab:viz</code> locally to plug in your <code>lab/starter/</code> code and Compare Gap live!
+      <!-- Predict-Before-Reveal Guided Bar -->
+      <div id="predict-box" class="predict-box">
+        <div class="row">
+          <strong id="predict-title">Predict First (Guided Experiment)</strong>
+          <span id="predict-meta" class="muted">Change: stride / layout · Hold constant: 32 reads, 64B lines, L1=4, L2=12</span>
+        </div>
+        <div id="predict-prompt">At stride=1 vs stride=16 (or linked nodes), how many of the 32 reads must fetch from RAM?</div>
+        <div class="row" style="justify-content:flex-start;">
+          <input id="predict-input" type="text" placeholder="Type your prediction before running (e.g., 2 RAM fetches at stride 1, 32 at stride 16)..." style="flex:1; min-width:240px;" />
+          <button id="btn-lock-predict" type="button">Lock Prediction &amp; Run</button>
+        </div>
+        <div id="predict-feedback" class="muted"></div>
       </div>
+
+      <!-- Virtual Memory Interactive Address Translator (shown on Module 2) -->
+      <div id="vm-box" class="vm-box" style="display:none;">
+        <div class="row">
+          <strong>Virtual Memory Address Translator (VPN + Page Offset → Physical Address)</strong>
+          <span class="muted">Page Table: VPN 0→4, 1→7, 2→9, 3→11, 4→2 (4 KiB pages)</span>
+        </div>
+        <div class="row" style="justify-content:flex-start;">
+          <label class="field">Virtual Address (dec or 0x hex)
+            <input id="vm-addr" type="text" value="0x3A4C" style="width:150px;" />
+          </label>
+          <label class="field">Page Size (bytes)
+            <select id="vm-page-size">
+              <option value="4096" selected>4096 (4 KiB)</option>
+              <option value="1024">1024 (1 KiB)</option>
+            </select>
+          </label>
+          <button id="btn-vm-calc" type="button">Translate</button>
+          <span id="vm-out" style="font-family:monospace; font-size:13px;"></span>
+        </div>
+      </div>
+
+      <!-- Engine & Structured Compare Gap Diagnostics -->
+      <div id="gap-banner" class="gap-banner">
+        <strong>Reference Mode:</strong> Predict above, edit any input, and hit <strong>Run Input</strong> or <strong>▶ Play</strong>. Run <code>npm run lab:viz</code> locally to plug in your <code>lab/starter/</code> code and inspect Compare Gap!
+      </div>
+      <div id="diag-box" class="diag-box" style="display:none;"></div>
 
       <!-- Split Canvas + Live Code & State Inspector -->
       <div class="studio">
@@ -110,7 +150,7 @@
         </div>
       </div>
 
-      <!-- Animation Transport Bar -->
+      <!-- Reversible Animation Transport Bar -->
       <div class="transport">
         <button id="btn-play" class="primary" type="button">▶ Play</button>
         <button id="btn-prev" type="button">⏮ Step</button>
@@ -127,42 +167,54 @@
         </label>
       </div>
 
-      <div id="narrator" class="narrator">Press ▶ Play or scrub the timeline to trace your custom input step by step.</div>
+      <div id="narrator" class="narrator">Press ▶ Play or scrub backward/forward across the timeline — every panel stays 100% synchronized.</div>
     </section>
 
-    <!-- Prediction Bet + Micro-Quiz -->
+    <!-- Misconceptions & Quick Checks -->
     <section class="card">
-      <h2 style="margin:0; font-size:16px;">Check Your Mental Model (3 Quick Invariant Questions)</h2>
+      <h2 style="margin:0; font-size:16px;">Check Your Mental Model (4 Misconception &amp; Calculation Checks)</h2>
       <div id="quiz-box" style="display:grid; gap:10px;"></div>
     </section>
 
-    <!-- Progressive Lab Hint Ladder + Blank-Sheet Boss -->
+    <!-- Progressive Lab Hints, Blank-Sheet Reconstruction & Separate Self-Assessment -->
     <section class="card">
       <div class="row">
-        <h2 style="margin:0; font-size:16px;">Practice Lab Hints &amp; Blank-Sheet Boss Fight</h2>
+        <h2 style="margin:0; font-size:16px;">Progressive Hints, Blank-Sheet Reconstruction &amp; Self-Assessment</h2>
         <button id="btn-copy" type="button">Copy Boss Answer</button>
       </div>
       <div style="display:grid; gap:6px;">
-        <details><summary style="cursor:pointer;font-weight:600;">Hint 1 · Cache-Line Address Mapping (No Spoilers)</summary>
-          <p class="muted">Every 64-byte line starts at multiples of 64: byte addresses 0..63 map to line 0, 64..127 map to line 1. Use integer floor division <code>Math.floor(addr / lineBytes)</code>.</p>
+        <details><summary style="cursor:pointer;font-weight:600;">Hint Level 1 — Conceptual Question</summary>
+          <p class="muted">On <code>0, 64, 0, 128, 0, 64</code> with <code>L1 = 2</code>, after Read #3 hits Line #0, which line is least recently used when Read #4 arrives? And for Two Pointers, why can we discard an endpoint safely only when sorted?</p>
         </details>
-        <details><summary style="cursor:pointer;font-weight:600;">Hint 2 · Subtle LRU Bug to Watch For</summary>
-          <p class="muted">An L1 HIT must ALSO move that line to the front (most-recently-used position) — not just misses! Otherwise hot lines get evicted prematurely.</p>
+        <details><summary style="cursor:pointer;font-weight:600;">Hint Level 2 — Relevant Invariant</summary>
+          <p class="muted">Map addresses via <code>Math.floor(addr / lineBytes)</code>. Refresh LRU order on <strong>every</strong> hit and miss (MRU at index 0, evict from tail). Guard <code>walkLinked</code> with <code>reads &gt;= maxReads</code> before advancing. Keep <code>left &lt; right</code> in Two Pointers.</p>
         </details>
-        <details><summary style="cursor:pointer;font-weight:600;">Hint 3 · Two-Pointer Invariant Proof</summary>
-          <p class="muted">If <code>sortedPrices[left] + sortedPrices[right] &lt; target</code>, pairing <code>left</code> with ANY smaller index to the left of <code>right</code> is even smaller — so advancing <code>left++</code> never skips a valid answer.</p>
+        <details><summary style="cursor:pointer;font-weight:600;">Hint Level 3 — Partial Walkthrough</summary>
+          <p class="muted">Write one small <code>touchLRU(cache, lineId, cap)</code> helper used on both L1 and L2. In <code>stride.js</code> validate <code>Int32Array</code> + positive integer stride. In <code>orderMatch.js</code> step inward once per comparison and push each step for Compare Gap.</p>
         </details>
       </div>
-      <textarea id="boss-note" placeholder="Close the docs and derive from memory: (1) Why does a packed Int32Array beat linked nodes? (2) Why can a Heap object outlive its Stack frame? (3) Why is Two Pointers guaranteed O(n)?"></textarea>
+      <textarea id="boss-note" placeholder="Reconstruct from memory (no peeking): (1) Why does stride=16 cost 12x more modeled cycles than stride=1? (2) Why does Read #6 hit L2 on [0,64,0,128,0,64] with L1=2? (3) How does Virtual Address 0x3A4C split into VPN + Offset? (4) Why is Two Pointers O(n)?"></textarea>
       <span id="copy-status" class="muted"></span>
+
+      <div style="padding-top:6px; border-top:1px solid var(--border); display:grid; gap:8px;">
+        <div class="row">
+          <strong style="font-size:14px;">Self-Assessment Rubric (Saved Locally · Separate From Automated <code>npm run lab:test</code> Results)</strong>
+          <span id="assess-status" class="muted">0 / 5 self-assessed</span>
+        </div>
+        <div id="assess-grid" class="assess-grid"></div>
+      </div>
     </section>
   </main>
 
   <script>
-    const LAB_KEY = "fp_explainer_D01_v3";
+    const LAB_KEY = "fp_explainer_D01_v4";
+    const ASSESS_KEY = "fp_self_assess_D01";
     let saved = {};
+    let assessState = {};
     try { saved = JSON.parse(localStorage.getItem(LAB_KEY) || "{}"); } catch {}
+    try { assessState = JSON.parse(localStorage.getItem(ASSESS_KEY) || "{}"); } catch {}
     const persist = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(saved)); } catch {} };
+    const persistAssess = () => { try { localStorage.setItem(ASSESS_KEY, JSON.stringify(assessState)); } catch {} };
 
     const root = document.documentElement;
     const canvas = document.getElementById("sim-canvas");
@@ -175,18 +227,18 @@
         "  if (l1.includes(line))      { cycles += 4;   /* L1 HIT */ }",
         "  else if (l2.includes(line)) { cycles += 14;  /* L2 HIT */ }",
         "  else                        { cycles += 180; /* DRAM STALL */ }",
-        "  touchLRU(l1, line, l1Cap);  // refresh MRU, evict LRU tail",
-        "  touchLRU(l2, line, 12);",
+        "  touchLRU(l1, line, l1Cap);  // refresh MRU on hits & misses!",
+        "  touchLRU(l2, line, l2Cap);",
         "}"
       ],
       [
         "function enterFrame(fnName) {",
-        "  stack.push(frame(fnName));      // O(1) contiguous bump",
-        "  const ptr = heap.alloc(obj);    // scattered address",
+        "  stack.push(frame(fnName));      // O(1) contiguous LIFO bump",
+        "  const ptr = heap.alloc(obj);    // scattered heap address",
         "  frame.localPtr = ptr;",
         "}",
         "function returnFrame() {",
-        "  stack.pop();                    // O(1) instant reclaim",
+        "  stack.pop();                    // O(1) instant stack reclaim",
         "  if (!retainedByClosure) gcMark(ptr);",
         "}"
       ],
@@ -206,28 +258,87 @@
     let engine = "reference";
     let localVizAvailable = false;
     let trace = [];
-    let comparePayload = null;
+    let lastSummary = null;
     let step = 0;
     let frac = 0;
     let playing = false;
     let lastTs = 0;
 
-    // Editable custom inputs per module
     const inputs = {
-      addresses: "0, 4, 8, 12, 16, 20, 64, 68, 72, 0, 4",
+      layoutMode: "array", // "array" | "linked" | "custom"
+      stride: 1,
+      baseOffset: 0,
+      count: 32,
+      addresses: "0, 64, 0, 128, 0, 64",
       l1Cap: 4,
+      l2Cap: 12,
       calls: "main, parseOrder, matchBook, reserveMargin, emitFill",
       retainClosure: true,
       prices: "2, 5, 8, 12, 16, 23, 38, 56",
       target: 28,
-      algoMode: "two" // "two" or "brute"
+      algoMode: "two"
     };
+
+    const GUIDED_PROMPTS = {
+      stride1: {
+        meta: "Change: Stride=1 (packed 4B ints) · Hold constant: 32 reads, Base=0, L1=4, L2=12 · Inspect: L1 hits & RAM fetches",
+        prompt: "Predict first: How many 64-byte cache lines do 32 consecutive 4-byte integers touch, and what are total modeled cycles?"
+      },
+      worstStride: {
+        meta: "Change: Stride=16 / Linked Pointer Chase (metric stressed: L1 miss % & cycles) · Hold constant: 32 reads · Inspect: RAM fetches",
+        prompt: "Predict first: At stride 16 (or scattered linked nodes), where does the bottleneck appear and what happens to L1 hits?"
+      },
+      fifoTrap: {
+        meta: "Change: Trace=[0, 64, 0, 128, 0, 64], L1=2 · Hold constant: L2=12, 64B lines · Inspect: Read #4 eviction & Read #6 tier",
+        prompt: "Predict first: Pause before Read #4 (128). Which line leaves L1 under LRU vs FIFO, and which tier serves Read #6 (64)?"
+      },
+      workingSet: {
+        meta: "Change: L1=4 vs L1=5 · Hold constant: 5-line repeat [0,64,128,192,256] x 2, L2=12 · Inspect: 2nd-pass L1 vs L2 hits",
+        prompt: "Predict first: Raise L1 from 4 to 5 while holding the 5-line loop fixed. Why do 5 L2 hits suddenly turn into 5 L1 hits?"
+      },
+      stack: {
+        meta: "Change: Closure retention ON vs OFF · Hold constant: call sequence · Inspect: reachable Heap objects after POP",
+        prompt: "Predict first: After returnFrame() pops a Stack frame, which Heap object remains reachable and why?"
+      },
+      order: {
+        meta: "Change: Target (28 hit vs 29 miss) or Strategy (Two Pointers vs Brute Force) · Hold constant: sorted array · Inspect: checks",
+        prompt: "Predict first: How many checks does Two Pointers need vs Brute Force, and what proves a miss?"
+      }
+    };
+
+    function setGuided(key) {
+      const g = GUIDED_PROMPTS[key] || GUIDED_PROMPTS.stride1;
+      document.getElementById("predict-meta").textContent = g.meta;
+      document.getElementById("predict-prompt").textContent = g.prompt;
+      document.getElementById("predict-feedback").textContent = "";
+    }
 
     function parseNums(raw) {
       return String(raw || "").split(/[,\s]+/).map((x) => x.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
     }
 
-    function simCacheLocal(addresses, l1Cap) {
+    function generateLayoutAddresses() {
+      if (inputs.layoutMode === "custom") {
+        const parsed = parseNums(inputs.addresses);
+        return parsed.length ? parsed : [0, 64, 0, 128, 0, 64];
+      }
+      const count = Math.max(1, Math.min(64, Number(inputs.count) || 32));
+      const stride = Math.max(1, Math.min(32, Number(inputs.stride) || 1));
+      const base = Math.max(0, Number(inputs.baseOffset) || 0);
+      const out = [];
+      if (inputs.layoutMode === "linked") {
+        const hopSpan = Math.max(64, stride * 64);
+        const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
+        let st = 17;
+        while (count > 1 && gcd(st, count) !== 1) st += 2;
+        for (let i = 0; i < count; i++) out.push(base + ((i * st + 3) % count) * hopSpan);
+        return out;
+      }
+      for (let i = 0; i < count; i++) out.push(base + i * stride * 4);
+      return out;
+    }
+
+    function simCacheLocal(addresses, l1Cap, l2Cap) {
       const l1 = [], l2 = [], steps = [];
       let totalCycles = 0, l1Hits = 0, l2Hits = 0, ramFetches = 0;
       const touch = (arr, line, cap) => {
@@ -245,16 +356,16 @@
         else { ramFetches++; }
         totalCycles += cost;
         const evictedL1 = touch(l1, lineId, l1Cap);
-        touch(l2, lineId, 12);
+        touch(l2, lineId, l2Cap);
         steps.push({
           step: idx + 1, address: safeAddr, lineId, tier, cost, execLine, evictedL1,
           l1: [...l1], l2: [...l2], totalCycles,
           missRate: Number((((l2Hits + ramFetches) / (idx + 1)) * 100).toFixed(1)),
           caption: tier === "L1"
-            ? `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} HIT in L1 (4 cyc)! Spatial locality paid off.`
+            ? `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} HIT in L1 (4 cyc)! Recency refreshed: L1=[${l1.join(", ")}].`
             : tier === "L2"
-              ? `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} missed L1, rescued by L2 (14 cyc).`
-              : `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} MISSED both -> 180-cycle DRAM stall fetching 64B line${evictedL1 !== null ? ` (evicted L1 #${evictedL1})` : ""}.`
+              ? `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} missed L1, rescued by L2 (14 cyc)! L1=[${l1.join(", ")}].`
+              : `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} MISSED both -> 180-cycle DRAM stall${evictedL1 !== null ? ` (evicted L1 #${evictedL1})` : ""}. L1=[${l1.join(", ")}].`
         });
       });
       const reads = addresses.length;
@@ -269,9 +380,7 @@
     }
 
     function simStackLocal(calls, retainClosure) {
-      const steps = [];
-      const stack = [];
-      const heap = [];
+      const steps = [], stack = [], heap = [];
       calls.forEach((fn, i) => {
         const ptr = `0x${(0x1040 + i * 0x19c).toString(16).toUpperCase()}`;
         stack.push({ fn, ptr });
@@ -290,8 +399,8 @@
           execLine: retainClosure ? 6 : 7, stack: [...stack], heap: heap.map((h) => ({ ...h })),
           action: "POP", activeFn: popped.fn, ptr: popped.ptr,
           caption: retainClosure
-            ? `POP ${popped.fn}(): Stack frame freed instantly, BUT Heap ${popped.ptr} stays LIVE in red because an outer closure still references it!`
-            : `POP ${popped.fn}(): Stack frame popped in O(1); Heap ${popped.ptr} has 0 references and is now GC-eligible.`
+            ? `POP ${popped.fn}(): Stack frame reclaimed instantly, BUT Heap ${popped.ptr} stays REACHABLE (red) via an outer closure reference!`
+            : `POP ${popped.fn}(): Stack frame popped in O(1); Heap ${popped.ptr} has 0 roots and is now GC-eligible.`
         });
       }
       return { steps, summary: { maxDepth: calls.length, retainedHeap: retainClosure ? calls.length : 0 } };
@@ -311,7 +420,7 @@
             if (found) return { pair: [i, j], checks: steps.length, steps };
           }
         }
-        steps.push({ left: 0, right: Math.max(0, prices.length - 1), sum: null, found: false, execLine: 7, checks: steps.length, mode: "brute", prices, caption: `Brute Force exhausted all ${steps.length} pairs — no match.` });
+        steps.push({ left: 0, right: Math.max(0, prices.length - 1), sum: null, found: false, execLine: 7, checks: steps.length, mode: "brute", prices, caption: `Brute Force checked all ${steps.length} pairs — no match.` });
         return { pair: null, checks: steps.length - 1, steps };
       }
 
@@ -333,35 +442,106 @@
       return { pair: null, checks: steps.length - 1, steps };
     }
 
+    function renderDiagnostics(diag) {
+      const box = document.getElementById("diag-box");
+      if (!diag) { box.style.display = "none"; box.innerHTML = ""; return; }
+      box.style.display = "grid";
+      if (diag.status === "exact-match" || diag.status === "valid-alternative") {
+        box.style.borderLeftColor = "var(--success)";
+        box.innerHTML = `<div><strong style="color:var(--success)">${diag.status === "valid-alternative" ? "Valid Alternative Accepted" : "Exact Match"}:</strong> ${diag.gapSummary}</div>`;
+        return;
+      }
+      box.style.borderLeftColor = "var(--warning)";
+      const fd = diag.firstDivergence || {};
+      const prev = diag.previousValidState ? JSON.stringify(diag.previousValidState) : "Initial state (diverged on Step 1)";
+      box.innerHTML = `
+        <div><strong style="color:var(--warning)">First Meaningful Divergence (Step ${(fd.stepIndex ?? 0) + 1}):</strong> ${fd.reason || diag.gapSummary}</div>
+        <div class="muted"><strong>Expected (Reference):</strong> <code>${JSON.stringify(fd.expected)}</code></div>
+        <div class="muted"><strong>Actual (My Code):</strong> <code>${JSON.stringify(fd.actual)}</code></div>
+        <div class="muted"><strong>Previous Valid State:</strong> <code>${prev}</code></div>
+        <div><strong>Diagnostic Question:</strong> ${diag.diagnosticQuestion || "Which invariant broke after the previous valid state?"}</div>
+      `;
+    }
+
     function renderInputBar() {
       const bar = document.getElementById("input-bar");
+      document.getElementById("vm-box").style.display = mod === 1 ? "grid" : "none";
+
       if (mod === 0) {
+        const isCustom = inputs.layoutMode === "custom";
         bar.innerHTML = `
-          <label class="field" style="flex:1;min-width:240px;">Byte Addresses (comma-separated, 64B per cache line)
-            <input id="in-addrs" type="text" value="${inputs.addresses}" />
+          <label class="field">Layout Mode
+            <select id="in-layout">
+              <option value="array" ${inputs.layoutMode === "array" ? "selected" : ""}>Contiguous Array (Row-Major)</option>
+              <option value="linked" ${inputs.layoutMode === "linked" ? "selected" : ""}>Pointer-Chasing Linked Nodes</option>
+              <option value="custom" ${isCustom ? "selected" : ""}>Custom Byte Trace</option>
+            </select>
           </label>
-          <label class="field" style="width:110px;">L1 Lines
+          ${isCustom ? `
+            <label class="field" style="flex:1;min-width:210px;">Byte Addresses (64B/line)
+              <input id="in-addrs" type="text" value="${inputs.addresses}" />
+            </label>
+          ` : `
+            <label class="field" style="width:92px;">Stride (ints)
+              <select id="in-stride">
+                ${[1, 2, 4, 8, 16].map((v) => `<option value="${v}" ${inputs.stride === v ? "selected" : ""}>${v} (${v * 4}B)</option>`).join("")}
+              </select>
+            </label>
+            <label class="field" style="width:90px;">Base Byte
+              <input id="in-base" type="number" min="0" step="4" value="${inputs.baseOffset}" />
+            </label>
+            <label class="field" style="width:76px;">Reads
+              <input id="in-count" type="number" min="4" max="64" value="${inputs.count}" />
+            </label>
+          `}
+          <label class="field" style="width:74px;">L1 Lines
             <input id="in-l1" type="number" min="1" max="8" value="${inputs.l1Cap}" />
           </label>
+          <label class="field" style="width:74px;">L2 Lines
+            <input id="in-l2" type="number" min="2" max="24" value="${inputs.l2Cap}" />
+          </label>
           <button id="btn-run" class="primary" type="button">Run Input</button>
-          <button type="button" data-p="packed">Preset: Packed</button>
-          <button type="button" data-p="thrash">Preset: L1 Thrash</button>
-          <button type="button" data-p="l2">Preset: L2 Rescue</button>
+          <button type="button" data-preset="typical">Typical: Stride 1</button>
+          <button type="button" data-preset="worst">Worst: Stride 16 / Linked</button>
+          <button type="button" data-preset="edge">Edge: L1=2 FIFO Trap</button>
+          <button type="button" data-preset="workset">Edge: Working Set L1=4 vs 5</button>
         `;
+        document.getElementById("in-layout").onchange = (e) => {
+          inputs.layoutMode = e.target.value;
+          renderInputBar(); executeModule();
+        };
         document.getElementById("btn-run").onclick = () => {
-          inputs.addresses = document.getElementById("in-addrs").value;
+          if (inputs.layoutMode === "custom") inputs.addresses = document.getElementById("in-addrs").value;
+          else {
+            inputs.stride = Number(document.getElementById("in-stride").value) || 1;
+            inputs.baseOffset = Math.max(0, Number(document.getElementById("in-base").value) || 0);
+            inputs.count = Math.max(4, Math.min(64, Number(document.getElementById("in-count").value) || 32));
+          }
           inputs.l1Cap = Math.max(1, Math.min(8, Number(document.getElementById("in-l1").value) || 4));
+          inputs.l2Cap = Math.max(inputs.l1Cap, Math.min(24, Number(document.getElementById("in-l2").value) || 12));
           executeModule();
         };
-        bar.querySelectorAll("[data-p]").forEach((b) => {
+        bar.querySelectorAll("[data-preset]").forEach((b) => {
           b.onclick = () => {
-            const p = b.dataset.p;
-            inputs.addresses = p === "thrash" ? "0, 64, 128, 192, 256, 0, 64, 128, 192, 256" : p === "l2" ? "0, 64, 128, 192, 256, 0, 4, 8" : "0, 4, 8, 12, 16, 20, 64, 68, 72, 0, 4";
-            inputs.l1Cap = 4;
+            const p = b.dataset.preset;
+            if (p === "typical") {
+              inputs.layoutMode = "array"; inputs.stride = 1; inputs.baseOffset = 0; inputs.count = 32; inputs.l1Cap = 4; inputs.l2Cap = 12;
+              setGuided("stride1");
+            } else if (p === "worst") {
+              inputs.layoutMode = "linked"; inputs.stride = 16; inputs.baseOffset = 0; inputs.count = 32; inputs.l1Cap = 4; inputs.l2Cap = 12;
+              setGuided("worstStride");
+            } else if (p === "edge") {
+              inputs.layoutMode = "custom"; inputs.addresses = "0, 64, 0, 128, 0, 64"; inputs.l1Cap = 2; inputs.l2Cap = 12;
+              setGuided("fifoTrap");
+            } else {
+              inputs.layoutMode = "custom"; inputs.addresses = "0, 64, 128, 192, 256, 0, 64, 128, 192, 256"; inputs.l1Cap = 4; inputs.l2Cap = 12;
+              setGuided("workingSet");
+            }
             renderInputBar(); executeModule();
           };
         });
       } else if (mod === 1) {
+        setGuided("stack");
         bar.innerHTML = `
           <label class="field" style="flex:1;min-width:240px;">Call Stack Function Sequence (comma-separated)
             <input id="in-calls" type="text" value="${inputs.calls}" />
@@ -373,26 +553,31 @@
             </select>
           </label>
           <button id="btn-run" class="primary" type="button">Run Input</button>
-          <button type="button" data-p="api">Preset: API Request</button>
-          <button type="button" data-p="deep">Preset: Deep Recursion</button>
+          <button type="button" data-preset="typical">Preset: Typical API Call</button>
+          <button type="button" data-preset="worst">Preset: Deep Recursion</button>
+          <button type="button" data-preset="edge">Preset: No Retention (GC)</button>
         `;
         document.getElementById("btn-run").onclick = () => {
           inputs.calls = document.getElementById("in-calls").value;
           inputs.retainClosure = document.getElementById("in-retain").value === "yes";
           executeModule();
         };
-        bar.querySelectorAll("[data-p]").forEach((b) => {
+        bar.querySelectorAll("[data-preset]").forEach((b) => {
           b.onclick = () => {
-            inputs.calls = b.dataset.p === "deep" ? "solve(5), solve(4), solve(3), solve(2), solve(1), base(0)" : "main, parseOrder, matchBook, reserveMargin, emitFill";
+            const p = b.dataset.preset;
+            if (p === "worst") { inputs.calls = "solve(5), solve(4), solve(3), solve(2), solve(1), base(0)"; inputs.retainClosure = true; }
+            else if (p === "edge") { inputs.calls = "main, parseOrder, matchBook"; inputs.retainClosure = false; }
+            else { inputs.calls = "main, parseOrder, matchBook, reserveMargin, emitFill"; inputs.retainClosure = true; }
             renderInputBar(); executeModule();
           };
         });
       } else {
+        setGuided("order");
         bar.innerHTML = `
-          <label class="field" style="flex:1;min-width:220px;">Sorted Prices (auto-sorted ascending)
+          <label class="field" style="flex:1;min-width:210px;">Sorted Prices (auto-sorted ascending)
             <input id="in-prices" type="text" value="${inputs.prices}" />
           </label>
-          <label class="field" style="width:100px;">Target Sum
+          <label class="field" style="width:96px;">Target Sum
             <input id="in-target" type="number" value="${inputs.target}" />
           </label>
           <label class="field">Strategy
@@ -402,9 +587,9 @@
             </select>
           </label>
           <button id="btn-run" class="primary" type="button">Run Input</button>
-          <button type="button" data-p="hit">Preset: Hit (28)</button>
-          <button type="button" data-p="miss">Preset: Miss (29)</button>
-          <button type="button" data-p="dup">Preset: Dupes</button>
+          <button type="button" data-preset="typical">Typical: Hit (28)</button>
+          <button type="button" data-preset="worst">Worst: Miss (29)</button>
+          <button type="button" data-preset="edge">Edge: Dupes ([4,4])</button>
         `;
         document.getElementById("btn-run").onclick = () => {
           inputs.prices = document.getElementById("in-prices").value;
@@ -412,11 +597,11 @@
           inputs.algoMode = document.getElementById("in-algo").value;
           executeModule();
         };
-        bar.querySelectorAll("[data-p]").forEach((b) => {
+        bar.querySelectorAll("[data-preset]").forEach((b) => {
           b.onclick = () => {
-            const p = b.dataset.p;
-            if (p === "hit") { inputs.prices = "2, 5, 8, 12, 16, 23, 38, 56"; inputs.target = 28; }
-            else if (p === "miss") { inputs.prices = "2, 5, 8, 12, 16, 23, 38, 56"; inputs.target = 29; }
+            const p = b.dataset.preset;
+            if (p === "typical") { inputs.prices = "2, 5, 8, 12, 16, 23, 38, 56"; inputs.target = 28; }
+            else if (p === "worst") { inputs.prices = "2, 5, 8, 12, 16, 23, 38, 56"; inputs.target = 29; }
             else { inputs.prices = "1, 4, 4, 9, 15"; inputs.target = 8; }
             renderInputBar(); executeModule();
           };
@@ -424,9 +609,30 @@
       }
     }
 
+    function updateVirtualTranslator() {
+      const raw = document.getElementById("vm-addr").value.trim();
+      const pageSize = Number(document.getElementById("vm-page-size").value) || 4096;
+      const addr = raw.toLowerCase().startsWith("0x") ? parseInt(raw, 16) : Number(raw);
+      const out = document.getElementById("vm-out");
+      if (!Number.isInteger(addr) || addr < 0) {
+        out.innerHTML = `<span style="color:var(--error)">Enter a non-negative integer or hex address (e.g. 0x3A4C).</span>`;
+        return;
+      }
+      const pageTable = { 0: 4, 1: 7, 2: 9, 3: 11, 4: 2 };
+      const vpn = Math.floor(addr / pageSize);
+      const offset = addr % pageSize;
+      const pfn = pageTable[vpn];
+      if (pfn === undefined) {
+        out.innerHTML = `VPN=<strong>${vpn}</strong>, Offset=<strong>${offset}</strong> (0x${offset.toString(16).toUpperCase()}) → <strong style="color:var(--error)">PAGE FAULT (unmapped VPN ${vpn})</strong>`;
+      } else {
+        const phys = pfn * pageSize + offset;
+        out.innerHTML = `VPN=<strong>${vpn}</strong>, Offset=<strong>${offset}</strong> (0x${offset.toString(16).toUpperCase()}) → PFN=<strong>${pfn}</strong> → Physical=<strong>${phys}</strong> (<code>0x${phys.toString(16).toUpperCase()}</code>)`;
+      }
+    }
+
     async function executeModule() {
       setPlaying(false);
-      comparePayload = null;
+      renderDiagnostics(null);
       const banner = document.getElementById("gap-banner");
       banner.className = "gap-banner";
 
@@ -440,20 +646,22 @@
           const data = await resp.json();
           if (data.error) {
             banner.classList.add("gap-err");
-            banner.innerHTML = `<strong style="color:var(--error)">My Code (lab/starter) threw:</strong> <code>${data.error.replace(/</g, "&lt;")}</code> — implement your starter stub and click <strong>Run Input</strong> again!`;
+            banner.innerHTML = `<strong style="color:var(--error)">My Code (lab/starter) threw:</strong> <code>${String(data.error).replace(/</g, "&lt;")}</code> — implement your starter stub and click <strong>Run Input</strong> again!`;
             runLocalReference(false);
           } else if (engine === "compare") {
-            comparePayload = data;
             const prices = parseNums(inputs.prices).sort((a, b) => a - b);
-            trace = (data.lab?.steps || data.reference?.steps || []).map((st) => ({ ...st, prices, mode: "two" }));
-            const exact = /Exact match/i.test(data.gapSummary || "");
-            banner.classList.add(exact ? "gap-ok" : "gap-warn");
+            trace = (data.lab?.steps || data.reference?.steps || []).map((st) => (mod === 2 ? { ...st, prices, mode: "two" } : st));
+            lastSummary = data.reference?.summary || { pair: data.reference?.pair, checks: data.reference?.checks };
+            const status = data.diagnostics?.status;
+            banner.classList.add(status === "exact-match" || status === "valid-alternative" ? "gap-ok" : "gap-warn");
             banner.innerHTML = `<strong>Compare Gap (Reference vs My Code):</strong> ${data.gapSummary}`;
+            renderDiagnostics(data.diagnostics || null);
           } else {
             const prices = parseNums(inputs.prices).sort((a, b) => a - b);
-            trace = (data.lab?.steps || []).map((st) => ({ ...st, prices, mode: "two" }));
+            trace = (data.lab?.steps || []).map((st) => (mod === 2 ? { ...st, prices, mode: "two" } : st));
+            lastSummary = data.lab?.summary || { pair: data.lab?.pair, checks: data.lab?.checks };
             banner.classList.add("gap-ok");
-            banner.innerHTML = `<strong style="color:var(--success)">Running MY CODE (lab/starter) live!</strong> Summary: <code>${JSON.stringify(data.lab?.summary || { pair: data.lab?.pair, checks: data.lab?.checks })}</code>`;
+            banner.innerHTML = `<strong style="color:var(--success)">Running MY CODE (lab/starter) live!</strong> Summary: <code>${JSON.stringify(lastSummary)}</code>`;
           }
         } catch {
           runLocalReference(true);
@@ -472,18 +680,21 @@
     function runLocalReference(updateBanner) {
       const banner = document.getElementById("gap-banner");
       if (mod === 0) {
-        const addrs = parseNums(inputs.addresses);
-        const res = simCacheLocal(addrs.length ? addrs : [0, 4, 8], inputs.l1Cap);
+        const addrs = generateLayoutAddresses();
+        const res = simCacheLocal(addrs, inputs.l1Cap, inputs.l2Cap);
         trace = res.steps;
+        lastSummary = res.summary;
         if (updateBanner) {
+          const layoutNote = inputs.layoutMode === "custom" ? "Custom Byte Trace" : inputs.layoutMode === "linked" ? "Pointer-Chasing Linked Nodes" : `Contiguous Array (stride=${inputs.stride}, base=${inputs.baseOffset}B)`;
           banner.innerHTML = engine === "reference"
-            ? `<strong>Reference Mode:</strong> Traced ${res.summary.reads} custom reads → L1 Miss <strong>${res.summary.l1MissRate}%</strong> · Avg <strong>${res.summary.avgCycles} cyc/read</strong> (${res.summary.totalCycles} total).`
-            : `Run <code>npm run lab:viz</code> in <code>days/d01-cpu-cache-memory</code> to execute YOUR <code>lab/starter/</code> code and unlock live Compare Gap!`;
+            ? `<strong>Reference (${layoutNote}):</strong> ${res.summary.reads} reads → <strong>${res.summary.l1Hits} L1</strong>, <strong>${res.summary.l2Hits} L2</strong>, <strong>${res.summary.ramFetches} RAM</strong> · Miss <strong>${res.summary.l1MissRate}%</strong> · Total <strong>${res.summary.totalCycles} modeled cycles</strong> (${res.summary.avgCycles} cyc/read).`
+            : `Run <code>npm run lab:viz</code> in <code>days/d01-cpu-cache-memory</code> to execute YOUR <code>lab/starter/</code> code and unlock live Compare Gap diagnostics!`;
         }
       } else if (mod === 1) {
         const calls = String(inputs.calls || "main, fnA").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 8);
         const res = simStackLocal(calls.length ? calls : ["main"], inputs.retainClosure);
         trace = res.steps;
+        lastSummary = res.summary;
         if (updateBanner) {
           banner.innerHTML = `<strong>Reference Mode:</strong> Tracing ${calls.length} custom call frames (PUSH → POP) with closure retention = <strong>${inputs.retainClosure ? "ON" : "OFF"}</strong>.`;
         }
@@ -491,6 +702,7 @@
         const prices = parseNums(inputs.prices).sort((a, b) => a - b);
         const res = simOrderLocal(prices.length ? prices : [2, 5, 8], inputs.target, inputs.algoMode);
         trace = res.steps;
+        lastSummary = { pair: res.pair, checks: res.checks };
         if (updateBanner) {
           banner.innerHTML = engine === "reference"
             ? `<strong>Reference Mode (${inputs.algoMode === "two" ? "Two Pointers O(n)" : "Brute Force O(n²)"}):</strong> pair = <strong>${JSON.stringify(res.pair)}</strong> in <strong>${res.checks}</strong> check(s).`
@@ -542,7 +754,7 @@
         const cols = [
           { x: 14, w: w * 0.17, title: "CPU", sub: `addr ${cur.address}`, col: c.primary },
           { x: w * 0.21, w: w * 0.23, title: `L1 (${inputs.l1Cap})`, sub: "4 cyc", col: c.success },
-          { x: w * 0.47, w: w * 0.24, title: "L2 (12)", sub: "14 cyc", col: c.warning },
+          { x: w * 0.47, w: w * 0.24, title: `L2 (${inputs.l2Cap})`, sub: "14 cyc", col: c.warning },
           { x: w * 0.74, w: w * 0.24, title: "DRAM", sub: "180 cyc", col: c.error }
         ];
         cols.forEach((col, i) => {
@@ -559,7 +771,7 @@
           ctx.fillRect(bx, by, cols[1].w - 16, 22);
           ctx.fillStyle = i === 0 ? "#052e16" : c.fg;
           ctx.font = "700 12px ui-monospace, monospace";
-          ctx.fillText(`Line #${lid} (${lid * 64}..${lid * 64 + 63})`, bx + 6, by + 15);
+          ctx.fillText(`#${lid} (${lid * 64}..${lid * 64 + 63})`, bx + 6, by + 15);
         });
         (cur.l2 || []).slice(0, 12).forEach((lid, i) => {
           const cw = (cols[2].w - 22) / 3;
@@ -574,26 +786,24 @@
         ctx.font = "700 12px ui-monospace, monospace";
         ctx.fillText(cur.tier === "RAM" ? `STALL! Line #${cur.lineId}` : "Idle (cache hit)", cols[3].x + 8, 108);
 
-        // Moving pulse
         const startX = cols[0].x + cols[0].w, endX = cols[tierIdx + 1].x + cols[tierIdx + 1].w * 0.5;
         const t = playing ? (frac < 0.5 ? frac * 2 : (1 - frac) * 2) : 1;
         ctx.strokeStyle = tierCol; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(startX, 240); ctx.lineTo(endX, 240); ctx.stroke();
         ctx.fillStyle = tierCol; ctx.beginPath(); ctx.arc(startX + (endX - startX) * t, 240, 9, 0, Math.PI * 2); ctx.fill();
 
-        // History ribbon
         ctx.fillStyle = c.muted; ctx.font = "12px ui-monospace, monospace";
-        ctx.fillText("Your Input Access History (green=L1, amber=L2, red=RAM):", 14, 278);
+        ctx.fillText("Access History (green=L1, amber=L2, red=RAM):", 14, 278);
         const bw = (w - 28) / Math.max(1, trace.length);
         for (let i = 0; i <= step; i++) {
           const ti = trace[i].tier === "L1" ? 0 : trace[i].tier === "L2" ? 1 : 2;
           ctx.fillStyle = [c.success, c.warning, c.error][ti];
-          ctx.fillRect(14 + i * bw, 288, Math.max(5, bw - 3), 28);
+          ctx.fillRect(14 + i * bw, 288, Math.max(4, bw - 2), 28);
         }
-        updateSidePanels(cur.execLine, {
+        updateSidePanels(cur.execLine ?? 4, {
           address: `${cur.address}B`, cacheLine: `#${cur.lineId}`, tier: cur.tier,
-          cost: `${cur.cost} cyc`, missRate: `${cur.missRate}%`, totalCycles: cur.totalCycles
-        }, cur.caption);
+          cost: `${cur.cost} cyc`, missRate: `${cur.missRate ?? 0}%`, totalCycles: cur.totalCycles
+        }, cur.caption || `Read #${cur.step}: ${cur.tier} (${cur.cost} cyc)`);
       } else if (mod === 1) {
         const sw = w * 0.39, hx = w * 0.48, hw = w * 0.49;
         ctx.fillStyle = c.card; ctx.strokeStyle = c.primary; ctx.lineWidth = 1.6;
@@ -636,7 +846,7 @@
 
         updateSidePanels(cur.execLine, {
           action: cur.action, activeFn: cur.activeFn, stackDepth: cur.stack.length,
-          liveHeap: cur.heap.filter((o) => o.alive).length, ptr: cur.ptr, closureLeak: inputs.retainClosure
+          liveHeap: cur.heap.filter((o) => o.alive).length, ptr: cur.ptr, closureRetained: inputs.retainClosure
         }, cur.caption);
       } else {
         const arr = cur.prices || parseNums(inputs.prices).sort((a, b) => a - b);
@@ -674,14 +884,14 @@
           ctx.fillText(`${arr[cur.left]} + ${arr[cur.right]} = ${cur.sum}`, (x1 + x2) / 2 - 52, 274);
         }
 
-        updateSidePanels(cur.execLine, {
+        updateSidePanels(cur.execLine ?? 2, {
           left: `${cur.left} (val=${arr[cur.left] ?? "-"})`,
           right: `${cur.right} (val=${arr[cur.right] ?? "-"})`,
           sum: cur.sum ?? "crossed",
           target: inputs.target,
           checks: cur.checks,
           found: cur.found
-        }, cur.caption);
+        }, cur.caption || `Step ${step + 1}`);
       }
     }
 
@@ -711,6 +921,18 @@
     document.getElementById("btn-reset").onclick = () => { setPlaying(false); step = 0; frac = 0; draw(); };
     document.getElementById("scrubber").oninput = (e) => { setPlaying(false); step = Number(e.target.value); frac = 0; draw(); };
     document.getElementById("btn-theme").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; draw(); };
+    document.getElementById("btn-vm-calc").onclick = updateVirtualTranslator;
+
+    document.getElementById("btn-lock-predict").onclick = async () => {
+      const pred = document.getElementById("predict-input").value.trim();
+      await executeModule();
+      const fb = document.getElementById("predict-feedback");
+      if (!pred) {
+        fb.textContent = "Write a 1-line prediction first so you can test your intuition against the observed output!";
+        return;
+      }
+      fb.innerHTML = `<strong>Your prediction:</strong> "${pred.replace(/</g, "&lt;")}" · <strong>Observed summary:</strong> <code>${JSON.stringify(lastSummary)}</code> — step through the trace above to verify why.`;
+    };
 
     document.querySelectorAll("[data-mod]").forEach((btn) => {
       btn.onclick = () => {
@@ -728,11 +950,36 @@
       };
     });
 
-    // Quizzes
+    // 4 Misconception / Calculation / Prediction Checks
     const QUIZZES = [
-      { id: "q1", q: "1. Feed `0, 64, 128, 192, 256, 0` into a 4-line LRU L1 cache. What serves the final `0`?", opts: ["L1 Cache (4 cyc)", "L2 Cache (14 cyc) — because 256 evicted Line #0 from L1!", "Main RAM (180 cyc)"], ans: 1, why: "Line #0 was the oldest entry when Line #4 (addr 256) arrived, evicting it from L1 while L2 still held it." },
-      { id: "q2", q: "2. Why does pointer chasing across Heap objects defeat CPU hardware prefetchers?", opts: ["Heap RAM uses slower clock frequencies", "The CPU cannot predict address N+1 until RAM returns pointer N", "JavaScript forbids L1 caching of objects"], ans: 1, why: "Data dependency serializes loads — each RAM latency stall must finish before the next address is even known." },
-      { id: "q3", q: "3. If you pass an UNSORTED array `[4, 9, 1]` with target `13` to Two Pointers, what breaks?", opts: ["Nothing breaks", "4 + 1 = 5 < 13 advances left past 4, permanently losing the valid pair (4, 9)", "It becomes O(log n)"], ans: 1, why: "Eliminating an endpoint is only mathematically valid when the array is monotonically sorted." }
+      {
+        id: "q1",
+        q: "1. With 64-byte cache lines and 4-byte integers starting at byte 0, at what integer stride does EVERY read touch a brand-new cache line?",
+        opts: ["Stride 4 (16 bytes)", "Stride 8 (32 bytes)", "Stride 16 (64 bytes) — 0 L1 hits across 32 reads (5,760 cycles)"],
+        ans: 2,
+        why: "One 64B cache line holds 64 / 4 = 16 integers. Stride 16 jumps 64 bytes every read, forcing 32/32 RAM fetches."
+      },
+      {
+        id: "q2",
+        q: "2. Feed [0, 64, 0, 128, 0, 64] into L1=2, L2=12 LRU cache. What serves Read #6 (addr 64), and what bug would evict Line #0 instead?",
+        opts: ["RAM (180 cyc)", "L2 Cache (14 cyc) — Read #3 refreshed Line #0 so Read #4 evicted Line #1 (FIFO would wrongly evict Line #0!)", "L1 Cache (4 cyc)"],
+        ans: 1,
+        why: "LRU refreshes Line #0 on Read #3, evicting Line #1 on Read #4; Read #6 is rescued by L2. A buggy FIFO cache fails to refresh Line #0."
+      },
+      {
+        id: "q3",
+        q: "3. Why does pointer chasing across scattered Heap nodes defeat CPU hardware prefetchers?",
+        opts: ["Heap RAM uses a slower clock", "Data dependency: the CPU cannot know address N+1 until RAM returns pointer N", "JavaScript forbids caching objects in L1"],
+        ans: 1,
+        why: "Each pointer dereference depends on the previous RAM load completing first, serializing ~180-cycle stalls."
+      },
+      {
+        id: "q4",
+        q: "4. If you pass an UNSORTED array [4, 9, 1] with target 13 to Two Pointers, what breaks?",
+        opts: ["Nothing breaks", "4 + 1 = 5 < 13 advances left past 4, permanently losing the valid pair (4, 9)", "It becomes O(log n)"],
+        ans: 1,
+        why: "Eliminating an endpoint is only mathematically valid when the array is monotonically sorted."
+      }
     ];
     const qBox = document.getElementById("quiz-box");
     QUIZZES.forEach((item) => {
@@ -756,19 +1003,44 @@
     noteEl.oninput = () => { saved.notes = noteEl.value; persist(); };
     document.getElementById("btn-copy").onclick = async () => {
       try { await navigator.clipboard.writeText(noteEl.value); document.getElementById("copy-status").textContent = "Copied!"; }
-      catch { noteEl.select(); document.getElementById("copy-status").textContent = "Selected — press Cmd+C."; }
+      catch { noteEl.select(); document.getElementById("copy-status").textContent = "Selected for copy."; }
     };
 
-    // Auto-detect local `npm run lab:viz` Compare Server
-    fetch("/api/capabilities").then((r) => r.ok ? r.json() : null).then((cap) => {
+    // 5-tier local self-assessment stored separately from automated lab tests
+    const ASSESS_LEVELS = [
+      { id: "recognize", label: "1. Recognize", desc: "Spot cache lines, Stack/Heap, VPN/Offset" },
+      { id: "explain", label: "2. Explain", desc: "Explain the latency constraint behind each" },
+      { id: "predict", label: "3. Predict", desc: "Predict stride, L1=4 vs 5, and FIFO vs LRU" },
+      { id: "build", label: "4. Build & Debug", desc: "Solve lab/starter & diagnose Compare Gap" },
+      { id: "transfer", label: "5. Transfer", desc: "Apply to 2D matrix layout & unsorted array" }
+    ];
+    function renderAssess() {
+      const done = ASSESS_LEVELS.filter((l) => assessState[l.id]).length;
+      document.getElementById("assess-status").textContent = `${done} / ${ASSESS_LEVELS.length} self-assessed (stored locally · separate from lab:test)`;
+      const grid = document.getElementById("assess-grid");
+      grid.innerHTML = ASSESS_LEVELS.map((l) =>
+        `<button type="button" class="assess-btn ${assessState[l.id] ? "active" : ""}" data-assess="${l.id}"><strong>${l.label}</strong><span style="font-size:11px;opacity:.85;">${l.desc}</span></button>`
+      ).join("");
+      grid.querySelectorAll("[data-assess]").forEach((b) => {
+        b.onclick = () => {
+          assessState[b.dataset.assess] = !assessState[b.dataset.assess];
+          persistAssess();
+          renderAssess();
+        };
+      });
+    }
+    renderAssess();
+
+    fetch("/api/capabilities").then((r) => (r.ok ? r.json() : null)).then((cap) => {
       if (cap && cap.localViz) {
         localVizAvailable = true;
-        document.getElementById("gap-banner").classList.add("gap-ok");
-        document.getElementById("gap-banner").innerHTML = `<strong style="color:var(--success)">Live Lab Compare Server Connected!</strong> Edit <code>lab/starter/</code> in VS Code and switch Engine to <strong>My Code</strong> or <strong>Compare Gap</strong> — zero restart needed!`;
+        document.getElementById("gap-banner").innerHTML = `<strong style="color:var(--success)">Live Compare Lab Connected!</strong> Edit <code>lab/starter/</code> in VS Code, switch to <strong>My Code</strong> or <strong>Compare Gap</strong>, and inspect first-divergence diagnostics live!`;
       }
     }).catch(() => {});
 
     window.addEventListener("resize", draw);
+    setGuided("stride1");
+    updateVirtualTranslator();
     renderInputBar();
     executeModule();
   </script>

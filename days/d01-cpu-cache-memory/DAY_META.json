@@ -12,16 +12,36 @@
   "difficulty": "Foundational",
   "language": "JavaScript",
   "repoTarget": "first-principles-learning-lab",
-  "summary": "Derives CPU cache-line locality, Stack vs Heap memory, and O(n) Two-Pointer order matching from hardware latency physics with an input-driven visualizer and live Compare Gap lab.",
+  "existingChallenge": null,
+  "learningQualityVersion": "1.0",
+  "summary": "Derives CPU registers, L1/L2/L3/RAM/SSD hierarchy, 64-byte cache-line locality, Stack vs Heap reachability, Virtual Memory address translation, and O(n) Two-Pointer order matching from hardware latency physics.",
+  "primitives": [
+    "Registers",
+    "L1/L2/L3 cache lines",
+    "spatial locality",
+    "RAM vs SSD latencies",
+    "Call Stack frames vs Heap",
+    "Virtual Memory basics"
+  ],
+  "prerequisites": [
+    "Basic JavaScript/TypeScript arrays, objects, and function calls"
+  ],
+  "preparesFor": [
+    "D02 OS context switching and shared-memory race conditions",
+    "D25 V8 hidden classes, packed arrays, and generational GC",
+    "D31-D32 Disk page cache and 8KB Postgres B+ Tree pages"
+  ],
   "corePrinciples": [
-    "64-byte L1 cache lines turn sequential reads into 4-cycle hits",
-    "Pointer chasing stalls CPU prefetchers on ~180-cycle DRAM fetches",
-    "Contiguous LIFO Stack frames vs GC-managed Heap object reachability",
-    "Monotonic Two-Pointer elimination removes O(n^2) redundant scans"
+    "64-byte L1 cache lines turn contiguous sequential reads into 4-cycle hits",
+    "Pointer chasing serializes ~180-cycle DRAM stalls by defeating hardware prefetching",
+    "Contiguous LIFO Stack frames reclaim in O(1) while Heap objects persist while reachable",
+    "Virtual Memory splits addresses into Virtual Page Number (VPN) and Page Offset",
+    "Monotonic Two-Pointer elimination removes O(n^2) redundant comparisons"
   ],
   "fromScratchPrimitives": [
-    "LRU L1/L2/RAM cache-line trace simulator",
-    "Contiguous Int32Array vs scattered pointer-chase benchmark",
+    "Contiguous Int32Array stride scanner & cycle-guarded Heap pointer walker",
+    "Deterministic L1/L2/RAM LRU cache-line trace simulator",
+    "Virtual-to-physical page-table address translator",
     "O(n) Two-Pointer sorted order-book pair matcher"
   ],
   "forbiddenShortcuts": [],

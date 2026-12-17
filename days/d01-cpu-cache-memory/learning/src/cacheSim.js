@@ -1,7 +1,45 @@
 /**
  * Deterministic CPU Cache-Line Simulator (L1 -> L2 -> DRAM) with LRU eviction.
- * Models why RAM ships whole 64-byte cache lines instead of single bytes.
+ * Models why RAM transfers whole 64-byte cache lines instead of individual bytes.
+ * Note: L3 and SSD tiers are intentionally omitted from this 3-tier simulator so
+ * L1/L2 capacity cliffs and DRAM stalls stay transparent.
  */
+
+export function generateAccessTrace({
+  layout = "array",
+  count = 32,
+  stride = 1,
+  baseOffset = 0,
+  elementBytes = 4,
+} = {}) {
+  if (!Number.isInteger(count) || count < 0) throw new RangeError("count must be a non-negative integer");
+  if (!Number.isInteger(stride) || stride <= 0) throw new RangeError("stride must be a positive integer");
+  if (!Number.isInteger(baseOffset) || baseOffset < 0) throw new RangeError("baseOffset must be a non-negative integer");
+  if (!Number.isInteger(elementBytes) || elementBytes <= 0) throw new RangeError("elementBytes must be a positive integer");
+
+  const addresses = [];
+  if (layout === "linked") {
+    // Deterministic pseudo-random permutation across distinct 64-byte cache lines
+    // simulating scattered heap nodes where every node.next hop crosses a cache line.
+    const hopSpan = Math.max(64, stride * 64);
+    const mod = Math.max(1, count);
+    // Pick an odd step coprime to powers of two; fall back to searching for gcd === 1
+    let step = 17;
+    const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
+    while (mod > 1 && gcd(step, mod) !== 1) step += 2;
+    for (let i = 0; i < count; i += 1) {
+      const slot = (i * step + 3) % mod;
+      addresses.push(baseOffset + slot * hopSpan);
+    }
+    return addresses;
+  }
+
+  for (let i = 0; i < count; i += 1) {
+    addresses.push(baseOffset + i * stride * elementBytes);
+  }
+  return addresses;
+}
+
 export function simulateCacheTrace(addresses, options = {}) {
   if (!Array.isArray(addresses)) {
     throw new TypeError("addresses must be an array of non-negative byte offsets");
@@ -38,7 +76,7 @@ export function simulateCacheTrace(addresses, options = {}) {
     const lineId = Math.floor(addr / lineBytes);
     let tier = "RAM";
     let cost = 180;
-    let execLine = 5;
+    let execLine = 4;
 
     if (l1.includes(lineId)) {
       tier = "L1";
@@ -48,7 +86,7 @@ export function simulateCacheTrace(addresses, options = {}) {
     } else if (l2.includes(lineId)) {
       tier = "L2";
       cost = 14;
-      execLine = 4;
+      execLine = 3;
       l2Hits += 1;
     } else {
       ramFetches += 1;
@@ -72,10 +110,10 @@ export function simulateCacheTrace(addresses, options = {}) {
       missRate: Number((((l2Hits + ramFetches) / (i + 1)) * 100).toFixed(1)),
       caption:
         tier === "L1"
-          ? `Read #${i + 1}: addr ${addr} -> Line #${lineId} HIT in L1 (${cost} cyc)! Neighbor bytes were already loaded.`
+          ? `Read #${i + 1}: addr ${addr} -> Line #${lineId} HIT in L1 (${cost} cyc)! Recency refreshed: L1=[${l1.join(", ")}].`
           : tier === "L2"
-            ? `Read #${i + 1}: addr ${addr} -> Line #${lineId} missed L1, rescued by L2 (${cost} cyc).`
-            : `Read #${i + 1}: addr ${addr} -> Line #${lineId} MISSED both caches -> 180-cycle DRAM stall fetching 64B line${evictedL1 !== null ? ` (evicted L1 Line #${evictedL1})` : ""}.`,
+            ? `Read #${i + 1}: addr ${addr} -> Line #${lineId} missed L1, rescued by L2 (${cost} cyc)! L1=[${l1.join(", ")}].`
+            : `Read #${i + 1}: addr ${addr} -> Line #${lineId} MISSED both -> 180-cycle DRAM stall fetching 64B line${evictedL1 !== null ? ` (evicted L1 Line #${evictedL1})` : ""}. L1=[${l1.join(", ")}].`,
     });
   }
 

@@ -22,7 +22,7 @@
   </style>
   <rect class="bg" width="820" height="260" rx="14" />
   <text class="title" x="24" y="34">{{DAY}} · {{TITLE}}</text>
-  <text class="muted" x="24" y="54">Animated Overview — Open the GitHub Pages Lab for interactive Play/Pause &amp; chaos controls</text>
+  <text class="muted" x="24" y="54">Change-Over-Time Overview — Open the GitHub Pages Studio to predict, vary inputs &amp; Compare Gap</text>
 
   <rect class="card" x="24" y="76" width="372" height="156" rx="10" />
   <text class="label bad" x="42" y="102">NAIVE CONSTRAINT FAILURE</text>

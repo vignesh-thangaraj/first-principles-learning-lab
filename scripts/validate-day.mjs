@@ -12,6 +12,7 @@ import {
   findFilesRecursive,
   getRepoRoot,
   listDayDirs,
+  loadCurriculum,
   parseCliArgs,
   runCommand,
 } from "./lib/utils.mjs";
@@ -26,7 +27,10 @@ const REQUIRED_README_SECTIONS = [
 ];
 
 const DISALLOWED_DOC_PATTERNS = [
-  { label: "Unreplaced template placeholder", regex: /\{\{(DAY|SLUG|TITLE|QUESTION|MODE|MODE_ICON|DOMAIN|DIFFICULTY|LANGUAGE|CODING_TRACK)\}\}/ },
+  {
+    label: "Unreplaced template placeholder",
+    regex: /\{\{(DAY|DAY_NUMBER|WEEK|WEEK_TITLE|PHASE|PHASE_TITLE|SLUG|TITLE|QUESTION|MODE|MODE_ICON|DOMAIN|DIFFICULTY|LANGUAGE|REPO_TARGET|PRIMITIVES|SIMULATION_SPEC|PRACTICE_SPEC|CODING_TRACK|EXISTING_CHALLENGE|SPACED_RECALL_BLOCK)\}\}/,
+  },
   { label: "Placeholder TODO text", regex: /\bTODO:\s*Replace with/i },
   { label: "Substack redirect leak", regex: /substack\.com\/redirect/i },
   { label: "Paid newsletter CTA leak", regex: /Upgrade to paid/i },
@@ -42,7 +46,7 @@ export function resolveDayPath(target, repoRoot = getRepoRoot()) {
   throw new Error(`Day directory not found: ${target}`);
 }
 
-function checkLocalLinks(markdown, filename, dayDir, errors) {
+function checkLocalLinks(markdown, filename, baseDir, errors) {
   const linkRegex = /!?\[[^\]]*\]\(([^)]+)\)/g;
   let match;
   while ((match = linkRegex.exec(markdown)) !== null) {
@@ -50,14 +54,20 @@ function checkLocalLinks(markdown, filename, dayDir, errors) {
     if (!rawTarget || /^(https?:|mailto:|#)/i.test(rawTarget)) continue;
     const relTarget = rawTarget.split("#")[0];
     if (!relTarget) continue;
-    const resolved = path.resolve(dayDir, relTarget);
+    const resolved = path.resolve(baseDir, relTarget);
     if (!fs.existsSync(resolved)) {
       errors.push(`${filename} contains broken local link: ${rawTarget}`);
     }
   }
 }
 
-function validateMeta(meta, folderName, errors) {
+function checkDisallowedPatterns(text, filename, errors) {
+  for (const pat of DISALLOWED_DOC_PATTERNS) {
+    if (pat.regex.test(text)) errors.push(`${filename} contains ${pat.label}`);
+  }
+}
+
+function validateMeta(meta, folderName, curriculum, errors) {
   const req = [
     "day", "dayNumber", "week", "phase", "mode", "slug", "folder", "date",
     "title", "domain", "difficulty", "language", "repoTarget", "summary",
@@ -83,6 +93,20 @@ function validateMeta(meta, folderName, errors) {
   if (!Array.isArray(meta.corePrinciples) || meta.corePrinciples.length < 2 || meta.corePrinciples.some((p) => /^TODO/i.test(p))) {
     errors.push(`DAY_META.json "corePrinciples" must list 2..6 real principles`);
   }
+
+  // Verify parity with frozen curriculum.v5.1.json when available
+  if (curriculum?.days && meta.day) {
+    const expected = curriculum.days.find((d) => d.day === meta.day);
+    if (!expected) {
+      errors.push(`DAY_META.json day "${meta.day}" not found in docs/curriculum.v5.1.json`);
+    } else {
+      for (const k of ["dayNumber", "week", "phase", "mode", "slug", "title", "domain", "difficulty", "language", "repoTarget"]) {
+        if (meta[k] !== expected[k]) {
+          errors.push(`DAY_META.json "${k}" (${meta[k]}) does not match frozen curriculum (${expected[k]})`);
+        }
+      }
+    }
+  }
 }
 
 function validateExplainerHtml(expPath, errors) {
@@ -93,6 +117,8 @@ function validateExplainerHtml(expPath, errors) {
   }
   if (!/<(canvas|svg)\b/i.test(html)) errors.push("explainer/index.html must contain an interactive <canvas> or <svg>");
   if (!/<input\b/i.test(html)) errors.push("explainer/index.html must include interactive user <input> controls");
+  if (!/<input\b[^>]*type=["']range["']/i.test(html)) errors.push("explainer/index.html must include a timeline scrubber <input type=\"range\">");
+  if (!/(data-preset|data-p)=/i.test(html)) errors.push("explainer/index.html must provide 1-click preset buttons (Typical / Worst / Edge)");
   if (!/<script\b[^>]*>([\s\S]*?)<\/script>/i.test(html)) errors.push("explainer/index.html must contain inline <script>");
   if (/<main\b[^>]*\bhidden\b/i.test(html)) errors.push("explainer/index.html must not trap the playground behind <main hidden>");
   if (!/\b(requestAnimationFrame|setInterval)\b/.test(html)) {
@@ -100,6 +126,12 @@ function validateExplainerHtml(expPath, errors) {
   }
   if (!/\bplay\b/i.test(html) || !/\bpause\b/i.test(html)) {
     errors.push("explainer/index.html must expose Play and Pause playback controls");
+  }
+  if (!/\bpredict/i.test(html)) {
+    errors.push("explainer/index.html must include a Predict-Before-Reveal prompt or prediction check");
+  }
+  if (!/self-assess|data-assess|fp_self_assess/i.test(html)) {
+    errors.push("explainer/index.html must include a local Self-Assessment rubric separate from automated tests");
   }
 
   const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
@@ -114,9 +146,7 @@ function validateExplainerHtml(expPath, errors) {
     }
   }
 
-  for (const pat of DISALLOWED_DOC_PATTERNS) {
-    if (pat.regex.test(html)) errors.push(`explainer/index.html contains ${pat.label}`);
-  }
+  checkDisallowedPatterns(html, "explainer/index.html", errors);
 }
 
 function validateExplainerAsset(dayDir, errors) {
@@ -134,19 +164,82 @@ function validateExplainerAsset(dayDir, errors) {
     if (!/(@keyframes|<animate\b|<animateTransform\b)/i.test(svg)) {
       errors.push("assets/explainer.svg must be animated via CSS @keyframes or SMIL <animate>");
     }
-    for (const pat of DISALLOWED_DOC_PATTERNS) {
-      if (pat.regex.test(svg)) errors.push(`assets/explainer.svg contains ${pat.label}`);
+    checkDisallowedPatterns(svg, "assets/explainer.svg", errors);
+  }
+}
+
+function validateModeDeliverables(dayDir, meta, errors) {
+  if (!meta) return;
+
+  if (meta.mode === "fde-decomp-design") {
+    for (const rel of ["lab/DECOMP_BRIEF.md", "lab/ADR_TEMPLATE.md"]) {
+      const full = path.join(dayDir, rel);
+      if (!fs.existsSync(full)) {
+        errors.push(`Mode "fde-decomp-design" requires ${rel}`);
+      } else {
+        const text = fs.readFileSync(full, "utf8");
+        if (text.trim().length < 200) errors.push(`${rel} is too short (min 200 chars)`);
+        checkDisallowedPatterns(text, rel, errors);
+        checkLocalLinks(text, rel, path.dirname(full), errors);
+      }
+    }
+  }
+
+  if (meta.mode === "boss-fight") {
+    const rel = "lab/BOSS_FIGHT.md";
+    const full = path.join(dayDir, rel);
+    if (!fs.existsSync(full)) {
+      errors.push(`Mode "boss-fight" requires ${rel}`);
+    } else {
+      const text = fs.readFileSync(full, "utf8");
+      if (text.trim().length < 250) errors.push(`${rel} is too short (min 250 chars)`);
+      const qCount = (text.match(/^\s*[1-5]\.\s+\S+/gm) || []).length;
+      if (qCount < 5) {
+        errors.push(`${rel} must contain at least 5 numbered adversarial questions (found ${qCount})`);
+      }
+      if (meta.week >= 2 && !/spaced|recall/i.test(text)) {
+        errors.push(`${rel} for Week ${meta.week} (>= 2) must include spaced-repetition recall prompts`);
+      }
+      checkDisallowedPatterns(text, rel, errors);
+      checkLocalLinks(text, rel, path.dirname(full), errors);
+    }
+  }
+
+  if (meta.repoTarget && meta.repoTarget !== "first-principles-learning-lab") {
+    const rel = "FLAGSHIP_INTEGRATION.md";
+    const full = path.join(dayDir, rel);
+    if (!fs.existsSync(full)) {
+      errors.push(`Flagship day (${meta.repoTarget}) requires ${rel}`);
+    } else {
+      const text = fs.readFileSync(full, "utf8");
+      if (text.trim().length < 200) errors.push(`${rel} is too short (min 200 chars)`);
+      if (!text.includes(meta.repoTarget)) {
+        errors.push(`${rel} must explicitly document target repository "${meta.repoTarget}"`);
+      }
+      checkDisallowedPatterns(text, rel, errors);
+      checkLocalLinks(text, rel, path.dirname(full), errors);
     }
   }
 }
 
-export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}) {
+export function validateDay(dayDir, { skipTests = false, skipDemo = false, repoRoot = null } = {}) {
   const folderName = path.basename(dayDir);
   const errors = [];
   const notes = [];
 
   if (!fs.existsSync(dayDir)) {
     return { ok: false, folder: folderName, meta: null, errors: [`Directory not found: ${dayDir}`], notes };
+  }
+
+  // Locate curriculum.v5.1.json relative to dayDir's repo root if available
+  const inferredRoot = repoRoot || path.resolve(dayDir, "../..");
+  let curriculum = null;
+  if (fs.existsSync(path.join(inferredRoot, "docs", "curriculum.v5.1.json"))) {
+    try {
+      curriculum = loadCurriculum(inferredRoot);
+    } catch {
+      curriculum = null;
+    }
   }
 
   // Zone 1, 2, 3 required files & folders
@@ -168,11 +261,13 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
   if (fs.existsSync(metaPath)) {
     try {
       meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-      validateMeta(meta, folderName, errors);
+      validateMeta(meta, folderName, curriculum, errors);
     } catch (err) {
       errors.push(`Invalid JSON in DAY_META.json: ${err.message}`);
     }
   }
+
+  validateModeDeliverables(dayDir, meta, errors);
 
   const expPath = path.join(dayDir, "explainer", "index.html");
   if (fs.existsSync(expPath)) validateExplainerHtml(expPath, errors);
@@ -187,10 +282,11 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
       if (!sec.regex.test(readme)) errors.push(`README.md missing ${sec.label}`);
     }
     if (!/```mermaid\b/.test(readme)) errors.push("README.md must include at least one ```mermaid architecture diagram");
-    checkLocalLinks(readme, "README.md", dayDir, errors);
-    for (const pat of DISALLOWED_DOC_PATTERNS) {
-      if (pat.regex.test(readme)) errors.push(`README.md contains ${pat.label}`);
+    if (!/<details\b/i.test(readme) || !/\bpredict/i.test(readme)) {
+      errors.push("README.md must include Predict-First experiment(s) with collapsible <details> reveal");
     }
+    checkLocalLinks(readme, "README.md", dayDir, errors);
+    checkDisallowedPatterns(readme, "README.md", errors);
   }
 
   // Validate lab/PRACTICE.md
@@ -201,6 +297,11 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
     if (!/Challenge 1/i.test(prac) || !/Challenge 2/i.test(prac)) {
       errors.push("lab/PRACTICE.md must include both Challenge 1 (Core Primitive) and Challenge 2 (Real-World Twist)");
     }
+    if (!/<details\b/i.test(prac)) {
+      errors.push("lab/PRACTICE.md must include collapsible progressive hints (<details>)");
+    }
+    checkLocalLinks(prac, "lab/PRACTICE.md", path.dirname(pracPath), errors);
+    checkDisallowedPatterns(prac, "lab/PRACTICE.md", errors);
   }
 
   // Validate package.json scripts & forbidden shortcuts
@@ -221,23 +322,29 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
   }
 
   if (errors.length === 0) {
+    const nodeMajor = Number(process.versions.node.split(".")[0]);
+    const tsNeedsNode22 = meta?.language === "TypeScript" && nodeMajor < 22;
     if (!skipTests) {
-      const tRes = runCommand("npm", ["test"], { cwd: dayDir });
-      if (tRes.status !== 0) {
-        errors.push(`npm test (learning/tests) failed: ${(tRes.stderr || tRes.stdout).slice(0, 600)}`);
+      if (tsNeedsNode22) {
+        errors.push(`TypeScript days require native Node 22+ (current: v${process.versions.node}). Run under Node 22+ (e.g. nvm install 22 or openbot container).`);
       } else {
-        notes.push("learning tests OK");
-      }
+        const tRes = runCommand("npm", ["test"], { cwd: dayDir });
+        if (tRes.status !== 0) {
+          errors.push(`npm test (learning/tests) failed: ${(tRes.stderr || tRes.stdout).slice(0, 600)}`);
+        } else {
+          notes.push("learning tests OK");
+        }
 
-      const lRes = runCommand("npm", ["run", "lab:test"], { cwd: dayDir });
-      const combined = `${lRes.stdout}\n${lRes.stderr}`;
-      if (/\b(SyntaxError|ERR_MODULE_NOT_FOUND|ReferenceError|ImportError|ModuleNotFoundError|IndentationError)\b/.test(combined)) {
-        errors.push(`npm run lab:test had syntax/import error: ${combined.slice(0, 600)}`);
-      } else {
-        notes.push("lab arena loads cleanly");
+        const lRes = runCommand("npm", ["run", "lab:test"], { cwd: dayDir });
+        const combined = `${lRes.stdout}\n${lRes.stderr}`;
+        if (/\b(SyntaxError|ERR_MODULE_NOT_FOUND|ReferenceError|ImportError|ModuleNotFoundError|IndentationError)\b/.test(combined)) {
+          errors.push(`npm run lab:test had syntax/import error: ${combined.slice(0, 600)}`);
+        } else {
+          notes.push("lab arena loads cleanly");
+        }
       }
     }
-    if (!skipDemo) {
+    if (!skipDemo && !tsNeedsNode22) {
       const dRes = runCommand("npm", ["run", "demo"], { cwd: dayDir });
       if (dRes.status !== 0) {
         errors.push(`npm run demo failed: ${(dRes.stderr || dRes.stdout).slice(0, 500)}`);
@@ -275,7 +382,7 @@ function main() {
 
   let failed = false;
   for (const dir of targets) {
-    const res = validateDay(dir, { skipTests, skipDemo });
+    const res = validateDay(dir, { skipTests, skipDemo, repoRoot });
     if (res.ok) {
       console.log(`PASS  days/${res.folder}${res.notes.length ? ` (${res.notes.join("; ")})` : ""}`);
     } else {
