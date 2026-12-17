@@ -52,7 +52,7 @@ export function renderReadmeSections(published) {
   for (const { folder, meta } of published) {
     const icon = MODE_ICONS[meta.mode] || "";
     const links = [
-      `[Canvas Lab](days/${folder}/lab/index.html)`,
+      `[▶ Play Lab](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/${folder}/lab/)`,
       `[Principles](days/${folder}/FIRST_PRINCIPLES.md)`,
       `[Code](days/${folder}/)`,
     ].join(" · ");

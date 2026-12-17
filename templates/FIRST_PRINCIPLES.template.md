@@ -1,6 +1,8 @@
 # First Principles: {{DAY}} — {{TITLE}}
 
-> Start from the physical/engineering constraint, derive the non-negotiable invariants, then inspect how each module in `src/` enforces them.
+> **[▶ Play the Interactive Animated Lab (GitHub Pages)](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/{{SLUG}}/lab/)** · Start from the physical/engineering constraint, derive the invariants, then trace how `src/` enforces them.
+
+![Animated First-Principles Explainer](assets/explainer.svg)
 
 ## 1. Fundamental Problem & Constraints
 
@@ -10,29 +12,29 @@ TODO: Replace with the physical/hardware/network/storage constraint that forced 
 
 | Invariant | Why It Must Hold | Where Enforced |
 |---|---|---|
-| Example invariant | Consequence if violated | `src/index.js` |
+| Example invariant | Consequence if violated | `src/` |
 
 ## 3. Architecture & Data Flow
 
 ```mermaid
 flowchart LR
-  Input["Input / Constraint"] --> Core["src/index.js"]
+  Input["Input / Constraint"] --> Core["src/"]
   Core --> Output["Verified Output"]
 ```
 
 ## 4. Built-From-Scratch Boundaries & Trade-offs
 
 - **Built directly from low-level primitives:** TODO: Replace with primitives.
-- **Standard library foundations used:** e.g., `node:net`, `node:crypto`, `node:fs`.
+- **Standard library foundations used:** e.g., `node:net`, `node:crypto`, `node:fs`, Python stdlib.
 - **Deliberate simplifications vs. production systems:** ...
 - **Key trade-offs:** ...
 
 ## 5. Code Walkthrough
 
-1. **[`src/index.js`](src/index.js)** — Core primitive implementation.
-2. **[`practice/starter/index.js`](practice/starter/index.js)** — Unspoiled practice stub.
-3. **[`tests/day.test.js`](tests/day.test.js)** — Dual-mode `PRACTICE=1` unit and chaos tests.
-4. **[`lab/index.html`](lab/index.html)** — Zero-CDN interactive HTML5 Canvas simulation.
+1. **[`src/`](src/)** — Modular reference implementation.
+2. **[`practice/starter/`](practice/starter/)** — Unspoiled practice stubs (`npm run test:practice`).
+3. **[`tests/`](tests/)** — Dual-mode `PRACTICE=1` unit and chaos tests.
+4. **[Live Animated Canvas Lab](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/{{SLUG}}/lab/)** ([source](lab/index.html)) — Zero-CDN interactive multi-module Play/Pause simulation.
 
 ## 6. Edge Cases & Failure Modes
 

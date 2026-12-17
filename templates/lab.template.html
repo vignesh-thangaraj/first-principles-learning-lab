@@ -3,98 +3,116 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{DAY}} · {{TITLE}} — First-Principles Lab</title>
+  <title>{{DAY}} · {{TITLE}} — Playable First-Principles Lab</title>
   <style>
     :root[data-theme="dark"] {
-      --bg: #0f1117; --card: #181c26; --border: #2a3142;
-      --fg: #edf0f7; --muted: #98a2b8; --primary: #4f8cff;
-      --success: #22c55e; --warning: #f59e0b; --error: #ef4444;
+      --bg: #0c1018; --card: #151b28; --card-alt: #1b2435; --border: #2b3750;
+      --fg: #eef3fc; --muted: #9aa7c0; --primary: #5294ff;
+      --success: #22c55e; --warning: #f59e0b; --error: #f87171;
     }
     :root[data-theme="light"] {
-      --bg: #f6f8fb; --card: #ffffff; --border: #dce2ee;
-      --fg: #141824; --muted: #5a647a; --primary: #2563eb;
+      --bg: #f4f7fb; --card: #ffffff; --card-alt: #edf2f9; --border: #d4deec;
+      --fg: #131a29; --muted: #52607a; --primary: #2563eb;
       --success: #16a34a; --warning: #d97706; --error: #dc2626;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; font: 14px/1.55 system-ui, -apple-system, sans-serif;
-      background: var(--bg); color: var(--fg);
-    }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-    .pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--primary); }
-    button {
+    body { margin: 0; font: 15px/1.55 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 56px; display: grid; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: grid; gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .pill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--primary); }
+    button, select {
       font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--fg); cursor: pointer;
+      border: 1px solid var(--border); background: var(--card-alt); color: var(--fg); cursor: pointer;
     }
-    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    canvas { width: 100%; height: 280px; display: block; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); }
-    textarea {
-      width: 100%; min-height: 96px; padding: 10px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit;
-    }
+    button:hover { border-color: var(--primary); }
+    button.primary, button.tab-active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card-alt); border: 1px solid var(--border); }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .metric { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-alt); font-size: 13px; }
+    canvas { width: 100%; height: 300px; display: block; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+    .narrator { padding: 10px 12px; border-left: 3px solid var(--primary); background: var(--card-alt); border-radius: 6px; font-size: 13px; }
     .muted { color: var(--muted); font-size: 13px; }
-    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
-    .metric { padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); }
+    textarea { width: 100%; min-height: 96px; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; }
   </style>
 </head>
 <body>
   <main class="wrap">
     <header class="card row">
       <div>
-        <span class="pill">{{DAY}} · 🎮 Interactive Lecture</span>
-        <h1 style="margin:8px 0 4px; font-size:20px;">{{TITLE}}</h1>
+        <span class="pill">{{DAY}} / 72 · {{MODE_ICON}} {{MODE}}</span>
+        <h1 style="margin:6px 0 4px; font-size:22px;">{{TITLE}}</h1>
         <p class="muted" style="margin:0;">{{QUESTION}}</p>
       </div>
-      <button id="theme-toggle" type="button">Toggle Light / Dark</button>
+      <button id="btn-theme" type="button">Light / Dark</button>
     </header>
 
-    <!-- Stage 1: Prediction Gate -->
-    <section class="card" id="stage-1">
-      <h2 style="margin:0 0 8px; font-size:16px;">1. Bet Your Intuition (Predict Before Running)</h2>
-      <p class="muted" id="pred-prompt">Describe the broken scenario here before revealing the mechanism.</p>
-      <div class="row" id="pred-options" style="justify-content:flex-start;"></div>
-      <p id="pred-result" class="muted" style="margin:10px 0 0;"></p>
+    <!-- Stage 1: Prediction Gate (Non-blocking!) -->
+    <section class="card">
+      <h2 style="margin:0; font-size:16px;">1. Bet Your Intuition</h2>
+      <p class="muted" style="margin:0;">Predict what breaks first before pressing Play below.</p>
+      <div id="pred-options" class="row" style="justify-content:flex-start;"></div>
+      <div id="pred-feedback" class="muted"></div>
     </section>
 
-    <!-- Stage 2: Breakable HTML5 Canvas Simulation -->
-    <section class="card" id="stage-2">
-      <div class="row" style="margin-bottom:10px;">
-        <h2 style="margin:0; font-size:16px;">2. Breakable Chaos Sandbox</h2>
-        <button id="btn-fix" class="primary" type="button">Apply First-Principles Fix: OFF</button>
+    <!-- Stage 2: Multi-Module Animated HTML5 Canvas Deck -->
+    <section class="card">
+      <div class="row">
+        <h2 style="margin:0; font-size:16px;">2. Playable Animated Modules</h2>
+        <div id="module-tabs" class="row" style="justify-content:flex-start;">
+          <button type="button" class="tab-active" data-mod="0">Module 1 · Core Physics</button>
+          <button type="button" data-mod="1">Module 2 · Coding Invariant</button>
+        </div>
       </div>
+
+      <div class="transport">
+        <button id="btn-play" class="primary" type="button">▶ Play</button>
+        <button id="btn-prev" type="button">⏮ Step</button>
+        <button id="btn-next" type="button">⏭ Step</button>
+        <button id="btn-reset" type="button">↻ Replay</button>
+        <label class="muted">Speed
+          <select id="sel-speed">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+          </select>
+        </label>
+        <button id="btn-fix" type="button" style="margin-left:auto;">Apply First-Principles Fix: OFF</button>
+      </div>
+
       <div class="controls">
         <label class="metric">Chaos Knob A: <strong id="val-a">20</strong>
-          <input id="knob-a" type="range" min="0" max="100" value="20" style="width:100%;" />
+          <input id="knob-a" type="range" min="1" max="100" value="20" style="width:100%;" />
         </label>
         <label class="metric">Chaos Knob B: <strong id="val-b">4</strong>
           <input id="knob-b" type="range" min="1" max="16" value="4" style="width:100%;" />
         </label>
-        <div class="metric">Live Metric: <strong id="live-metric">—</strong></div>
+        <div class="metric">Live Telemetry: <strong id="live-metric">Step 0 / 24</strong></div>
       </div>
-      <canvas id="sim-canvas" aria-label="First-principles interactive canvas simulation"></canvas>
+
+      <canvas id="sim-canvas" aria-label="Animated first-principles canvas simulation"></canvas>
+      <div id="narrator" class="narrator">Press ▶ Play to watch the step-by-step animation, or scrub with Step controls.</div>
     </section>
 
-    <!-- Stage 3: Micro-Quiz Unlock -->
-    <section class="card" id="stage-3">
-      <h2 style="margin:0 0 8px; font-size:16px;">3. Invariant Micro-Quiz (3 Checks)</h2>
-      <div id="quiz-box" class="muted">Populate 3 "What breaks if we remove X?" questions here.</div>
+    <!-- Stage 3: Invariant Micro-Quiz -->
+    <section class="card">
+      <h2 style="margin:0; font-size:16px;">3. Invariant Micro-Quiz (3 Checks)</h2>
+      <div id="quiz-box" class="muted">Add 3 "What breaks if we remove X?" questions here.</div>
     </section>
 
-    <!-- Stage 4: Morning Coding Invariant Bridge -->
-    <section class="card" id="stage-4">
-      <h2 style="margin:0 0 8px; font-size:16px;">4. Coding Arena Bridge</h2>
-      <p class="muted">Run <code>npm run test:practice</code> in this challenge folder to turn the failing Chaos Tests green in <code>practice/starter/</code> without peeking at <code>src/</code>.</p>
+    <!-- Stage 4: Coding Arena Bridge -->
+    <section class="card">
+      <h2 style="margin:0; font-size:16px;">4. Active Coding Arena (Red → Green)</h2>
+      <p class="muted" style="margin:0;">Run <code>npm run test:practice</code> in this day folder and implement <code>practice/starter/</code> without peeking at <code>src/</code>. Morning track: <strong>{{CODING_TRACK}}</strong></p>
     </section>
 
-    <!-- Stage 5: Blank-Sheet Boss Prompt -->
-    <section class="card" id="stage-5">
-      <div class="row" style="margin-bottom:8px;">
-        <h2 style="margin:0; font-size:16px;">5. Blank-Sheet Boss Fight</h2>
-        <button id="btn-copy-boss" type="button">Copy Answer for Review</button>
+    <!-- Stage 5: Blank-Sheet Boss Fight -->
+    <section class="card">
+      <div class="row">
+        <h2 style="margin:0; font-size:16px;">5. Blank-Sheet Boss Prompt</h2>
+        <button id="btn-copy" type="button">Copy Boss Answer</button>
       </div>
-      <textarea id="boss-note" placeholder="Without looking up, derive why this system exists in 4-6 crisp lines..."></textarea>
+      <textarea id="boss-note" placeholder="Derive today's constraint -> invariant in 4-6 lines from memory..."></textarea>
     </section>
   </main>
 
@@ -103,11 +121,19 @@
     const root = document.documentElement;
     const canvas = document.getElementById("sim-canvas");
     const ctx = canvas.getContext("2d");
-    let fixEnabled = false;
 
-    function colors() {
+    let activeMod = 0;
+    let playing = false;
+    let fixOn = false;
+    let step = 0;
+    let progress = 0;
+    let lastTs = 0;
+    const TOTAL_STEPS = 24;
+
+    function palette() {
       const s = getComputedStyle(root);
       return {
+        bg: s.getPropertyValue("--bg").trim(),
         fg: s.getPropertyValue("--fg").trim(),
         muted: s.getPropertyValue("--muted").trim(),
         primary: s.getPropertyValue("--primary").trim(),
@@ -116,46 +142,84 @@
       };
     }
 
-    function draw() {
+    function render() {
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const c = colors();
+      const c = palette();
       const a = Number(document.getElementById("knob-a").value);
       const b = Number(document.getElementById("knob-b").value);
       document.getElementById("val-a").textContent = a;
       document.getElementById("val-b").textContent = b;
-      const score = fixEnabled ? Math.max(2, Math.round(a * 0.1)) : Math.min(99, Math.round(a * 0.8 + b * 2));
-      document.getElementById("live-metric").textContent = `${score}% failure rate`;
+      document.getElementById("live-metric").textContent = `Module ${activeMod + 1} · Step ${step}/${TOTAL_STEPS}`;
+
       ctx.clearRect(0, 0, rect.width, rect.height);
-      ctx.fillStyle = fixEnabled ? c.success : c.error;
-      ctx.fillRect(24, 90, ((rect.width - 48) * score) / 100, 44);
+      const x = 40 + ((rect.width - 80) * (step + progress)) / TOTAL_STEPS;
+      ctx.strokeStyle = c.muted;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(40, 150);
+      ctx.lineTo(rect.width - 40, 150);
+      ctx.stroke();
+
+      ctx.fillStyle = fixOn ? c.success : c.error;
+      ctx.beginPath();
+      ctx.arc(x, 150, 14, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = c.fg;
       ctx.font = "600 14px system-ui, sans-serif";
-      ctx.fillText(fixEnabled ? "Invariant Enforced (Fix ON)" : "Naive System Breaking (Fix OFF)", 24, 68);
+      ctx.fillText(fixOn ? "First-Principles Fix Active" : "Naive System Under Chaos", 40, 60);
+      document.getElementById("narrator").textContent = `Step ${step}/${TOTAL_STEPS} — Replace with live frame-by-frame narration.`;
     }
 
-    document.getElementById("theme-toggle").onclick = () => {
-      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-      draw();
-    };
-    document.getElementById("btn-fix").onclick = (e) => {
-      fixEnabled = !fixEnabled;
-      e.target.textContent = `Apply First-Principles Fix: ${fixEnabled ? "ON" : "OFF"}`;
-      draw();
-    };
-    document.getElementById("knob-a").oninput = draw;
-    document.getElementById("knob-b").oninput = draw;
+    function tick(ts) {
+      if (!playing) return;
+      if (!lastTs) lastTs = ts;
+      const speed = Number(document.getElementById("sel-speed").value);
+      const dt = (ts - lastTs) / 1000;
+      lastTs = ts;
+      progress += dt * 1.4 * speed;
+      if (progress >= 1) {
+        progress = 0;
+        step = (step + 1) % (TOTAL_STEPS + 1);
+      }
+      render();
+      requestAnimationFrame(tick);
+    }
+
+    function setPlaying(next) {
+      playing = next;
+      lastTs = 0;
+      document.getElementById("btn-play").textContent = playing ? "⏸ Pause" : "▶ Play";
+      if (playing) requestAnimationFrame(tick);
+    }
+
+    document.getElementById("btn-play").onclick = () => setPlaying(!playing);
+    document.getElementById("btn-prev").onclick = () => { setPlaying(false); step = Math.max(0, step - 1); progress = 0; render(); };
+    document.getElementById("btn-next").onclick = () => { setPlaying(false); step = Math.min(TOTAL_STEPS, step + 1); progress = 0; render(); };
+    document.getElementById("btn-reset").onclick = () => { step = 0; progress = 0; render(); };
+    document.getElementById("btn-fix").onclick = (e) => { fixOn = !fixOn; e.target.textContent = `Apply First-Principles Fix: ${fixOn ? "ON" : "OFF"}`; render(); };
+    document.getElementById("btn-theme").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; render(); };
+    document.getElementById("knob-a").oninput = render;
+    document.getElementById("knob-b").oninput = render;
+    document.querySelectorAll("[data-mod]").forEach((btn) => {
+      btn.onclick = () => {
+        activeMod = Number(btn.dataset.mod);
+        document.querySelectorAll("[data-mod]").forEach((b) => b.classList.toggle("tab-active", b === btn));
+        step = 0; progress = 0; render();
+      };
+    });
 
     const noteEl = document.getElementById("boss-note");
     try { noteEl.value = localStorage.getItem(LAB_KEY) || ""; } catch {}
     noteEl.oninput = () => { try { localStorage.setItem(LAB_KEY, noteEl.value); } catch {} };
-    document.getElementById("btn-copy-boss").onclick = () => navigator.clipboard?.writeText(noteEl.value);
+    document.getElementById("btn-copy").onclick = () => navigator.clipboard?.writeText(noteEl.value);
 
-    window.addEventListener("resize", draw);
-    draw();
+    window.addEventListener("resize", render);
+    render();
   </script>
 </body>
 </html>

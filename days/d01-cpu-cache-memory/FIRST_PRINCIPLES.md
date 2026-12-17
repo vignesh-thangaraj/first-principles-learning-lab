@@ -1,5 +1,9 @@
 # Why can two linear scans take different times?
 
+> **[▶ Play the 3-Module Interactive Animated Lab (GitHub Pages)](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d01-cpu-cache-memory/lab/)** ([HTML source](lab/index.html))
+
+![D01 Animated Explainer](assets/explainer.svg)
+
 ## 1. Fundamental Problem & Constraints
 
 A CPU adds values in registers, tiny working locations inside the processor. Getting the next value there may take longer than adding it. A packed scan and a linked walk each visit n values, so both take linear work. A claim like “20× faster” needs a machine, a workload and measurements.

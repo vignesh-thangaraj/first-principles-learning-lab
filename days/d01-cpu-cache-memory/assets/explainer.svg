@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 290" role="img" aria-label="D01 Animated Explainer: Contiguous Array L1 Cache Hits vs Linked Pointer-Chasing RAM Stalls">
+  <style>
+    .bg { fill: #0d1321; }
+    .panel { fill: #151e32; stroke: #2c3b59; stroke-width: 1.5; }
+    .title { fill: #f8fafc; font: 700 16px system-ui, -apple-system, sans-serif; }
+    .sub { fill: #94a3b8; font: 500 12px system-ui, -apple-system, sans-serif; }
+    .mono { fill: #e2e8f0; font: 700 12px ui-monospace, SFMono-Regular, monospace; }
+    .green { fill: #4ade80; }
+    .red { fill: #f87171; }
+    .amber { fill: #fbbf24; }
+    .slot { fill: #1e293b; stroke: #334155; stroke-width: 1.2; }
+    .line-box { fill: rgba(74, 222, 128, 0.14); stroke: #4ade80; stroke-width: 1.5; stroke-dasharray: 4 3; }
+    .scan-dot { animation: scanContig 4s linear infinite; }
+    .chase-dot { animation: chaseHeap 4s ease-in-out infinite; }
+    .ram-flash { animation: ramPulse 4s linear infinite; }
+    @keyframes scanContig {
+      0% { transform: translate(0px, 0px); }
+      15% { transform: translate(0px, 0px); }
+      35% { transform: translate(62px, 0px); }
+      55% { transform: translate(124px, 0px); }
+      75% { transform: translate(186px, 0px); }
+      95% { transform: translate(248px, 0px); }
+      100% { transform: translate(248px, 0px); }
+    }
+    @keyframes chaseHeap {
+      0% { transform: translate(0px, 0px); }
+      25% { transform: translate(190px, 44px); }
+      50% { transform: translate(64px, 6px); }
+      75% { transform: translate(250px, 38px); }
+      100% { transform: translate(0px, 0px); }
+    }
+    @keyframes ramPulse {
+      0%, 24%, 49%, 74% { opacity: 1; }
+      12%, 37%, 62%, 88% { opacity: 0.25; }
+    }
+  </style>
+  <rect class="bg" width="820" height="290" rx="14" />
+  <text class="title" x="24" y="34">D01 · CPU Cache Lines vs Pointer Chasing (Why Linear Scans Differ 10-20x)</text>
+  <text class="sub" x="24" y="54">1 RAM fetch brings a full 64-byte cache line (16 ints) into L1. Contiguous scans reuse it; linked nodes stall on RAM every hop.</text>
+
+  <!-- Left Panel: Contiguous Array -->
+  <rect class="panel" x="24" y="72" width="374" height="196" rx="12" />
+  <text class="mono green" x="42" y="98">CONTIGUOUS ARRAY (Int32Array · Stride 1)</text>
+  <text class="sub" x="42" y="116">1 cold RAM fill (180 cyc) → next 15 reads hit L1 (4 cyc!)</text>
+
+  <rect class="line-box" x="42" y="138" width="336" height="58" rx="8" />
+  <text class="mono green" x="50" y="154">64-Byte L1 Cache Line (fetched once)</text>
+  <rect class="slot" x="52" y="162" width="52" height="26" rx="5" /><text class="mono" x="64" y="180">[0]</text>
+  <rect class="slot" x="114" y="162" width="52" height="26" rx="5" /><text class="mono" x="126" y="180">[1]</text>
+  <rect class="slot" x="176" y="162" width="52" height="26" rx="5" /><text class="mono" x="188" y="180">[2]</text>
+  <rect class="slot" x="238" y="162" width="52" height="26" rx="5" /><text class="mono" x="250" y="180">[3]</text>
+  <rect class="slot" x="300" y="162" width="52" height="26" rx="5" /><text class="mono" x="312" y="180">[4]</text>
+
+  <circle class="green scan-dot" cx="78" cy="175" r="8" />
+  <text class="mono green" x="42" y="232">Avg Cost: ~15 cycles/read · 6.2% L1 miss</text>
+  <text class="sub" x="42" y="252">Hardware prefetcher predicts next sequential line ahead of time</text>
+
+  <!-- Right Panel: Linked Pointer Chasing -->
+  <rect class="panel" x="422" y="72" width="374" height="196" rx="12" />
+  <text class="mono red" x="440" y="98">SCATTERED LINKED NODES (Heap Pointer Chase)</text>
+  <text class="sub" x="440" y="116">Next address unknown until current load returns → CPU stalls!</text>
+
+  <rect class="slot" x="444" y="138" width="64" height="28" rx="6" /><text class="mono" x="454" y="156">0x8A0</text>
+  <rect class="slot" x="634" y="182" width="64" height="28" rx="6" /><text class="mono" x="644" y="200">0xF1C</text>
+  <rect class="slot" x="508" y="144" width="64" height="28" rx="6" /><text class="mono" x="518" y="162">0x2B4</text>
+  <rect class="slot" x="694" y="176" width="64" height="28" rx="6" /><text class="mono" x="704" y="194">0xC40</text>
+
+  <path d="M 508 152 Q 570 202 634 196" fill="none" stroke="#f87171" stroke-width="1.6" stroke-dasharray="4 3" />
+  <path d="M 634 190 Q 590 154 572 158" fill="none" stroke="#f87171" stroke-width="1.6" stroke-dasharray="4 3" />
+  <path d="M 572 162 Q 640 148 694 186" fill="none" stroke="#f87171" stroke-width="1.6" stroke-dasharray="4 3" />
+
+  <circle class="red chase-dot" cx="476" cy="152" r="8" />
+  <text class="mono red ram-flash" x="440" y="232">RAM MISS STALL: ~180 cycles/hop!</text>
+  <text class="sub" x="440" y="252">Open GitHub Pages Lab above for interactive Play/Pause &amp; 3 modules</text>
+</svg>

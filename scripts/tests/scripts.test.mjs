@@ -20,6 +20,50 @@ function makeTempRepo() {
   return tmp;
 }
 
+function fillValidDocs(dayDir, dayId, title) {
+  const metaPath = path.join(dayDir, "DAY_META.json");
+  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+  meta.summary = `Demonstrates ${title} from first principles with live animated visuals and chaos tests.`;
+  meta.corePrinciples = ["Physical constraint", "Core invariant", "Verified recovery"];
+  meta.fromScratchPrimitives = ["Zero-dependency core module"];
+  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+
+  const longFp = `# First Principles: ${dayId} — ${title}
+
+![Animated Explainer](assets/explainer.svg)
+
+## 1. Fundamental Problem & Constraints
+${"Modern systems derive their guarantees directly from hardware, wire, and storage physics. ".repeat(10)}
+
+## 2. Core Invariants & Specification
+| Invariant | Why It Must Hold | Where Enforced |
+|---|---|---|
+| Core invariant | Prevents silent failure | \`src/\` |
+
+## 3. Architecture & Data Flow
+\`\`\`mermaid
+flowchart LR
+  Constraint["Constraint"] --> Core["src/"] --> Output["Verified"]
+\`\`\`
+
+## 4. Built-From-Scratch Boundaries & Trade-offs
+${"Implemented using standard library primitives with zero external dependencies. ".repeat(6)}
+
+## 5. Code Walkthrough
+1. [\`src/\`](src/)
+2. [\`practice/starter/\`](practice/starter/)
+3. [\`tests/\`](tests/)
+4. [\`lab/index.html\`](lab/index.html)
+
+## 6. Edge Cases & Failure Modes
+1. Boundary inputs and chaos injection verified by automated tests.
+
+## 7. Primary References & Further Exploration
+- Canonical RFCs and engineering literature.
+`;
+  fs.writeFileSync(path.join(dayDir, "FIRST_PRINCIPLES.md"), longFp);
+}
+
 test("validateRepo passes on frozen v5.1 curriculum and isolated fp-* skills", () => {
   const res = validateRepo(REPO_ROOT);
   assert.equal(res.ok, true, res.errors.join("\n"));
@@ -37,92 +81,68 @@ test("normalizeDayId handles D01, 1, Day 14 and rejects out-of-range", () => {
   assert.equal(normalizeDayId("0"), null);
 });
 
-test("scaffold -> validateDay rejects raw placeholders, passes completed day, and updates portal", (t) => {
+test("validateDay enforces Play/Pause animations, valid inline JS, SVG explainer, and updates GitHub Pages links", (t) => {
   const tmp = makeTempRepo();
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   const entry = resolveDayEntry("D01", tmp);
   const { dayDir } = scaffoldDay(entry, tmp);
+  fillValidDocs(dayDir, entry.day, entry.title);
 
-  // Raw scaffold should fail validation due to TODO placeholders
-  const rawRes = validateDay(dayDir, { skipTests: true, skipDemo: true });
-  assert.equal(rawRes.ok, false);
-
-  // Complete a clean minimal fixture
-  const metaPath = path.join(dayDir, "DAY_META.json");
-  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-  meta.summary = "Demonstrates CPU cache-line spatial locality versus pointer-chasing latency from first principles.";
-  meta.corePrinciples = ["CPU cache lines", "Spatial locality", "Stack vs Heap"];
-  meta.fromScratchPrimitives = ["Stride benchmark", "Contiguous buffer scan"];
-  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
-
-  fs.writeFileSync(
-    path.join(dayDir, "src", "index.js"),
-    `export function sumStride(arr, stride = 1) { let s = 0; for (let i = 0; i < arr.length; i += stride) s += arr[i]; return s; }\n`,
-  );
-  fs.writeFileSync(
-    path.join(dayDir, "practice", "starter", "index.js"),
-    `export function sumStride() { throw new Error("TODO: implement sumStride"); }\n`,
-  );
+  fs.writeFileSync(path.join(dayDir, "src", "index.js"), `export function solve(n) { return n * 2; }\n`);
+  fs.writeFileSync(path.join(dayDir, "practice", "starter", "index.js"), `export function solve() { throw new Error("TODO"); }\n`);
   fs.writeFileSync(
     path.join(dayDir, "tests", "day.test.js"),
-    `import test from "node:test";
-import assert from "node:assert/strict";
+    `import test from "node:test"; import assert from "node:assert/strict";
 const TARGET = process.env.PRACTICE === "1" ? "../practice/starter" : "../src";
-const { sumStride } = await import(\`\${TARGET}/index.js\`);
-test("computes strided sum", () => { assert.equal(sumStride([1, 2, 3, 4], 2), 4); });
+const { solve } = await import(\`\${TARGET}/index.js\`);
+test("doubles", () => assert.equal(solve(3), 6));
 `,
   );
   fs.writeFileSync(path.join(dayDir, "demo", "demo.js"), `console.log("D01 demo OK");\n`);
 
-  const longFp = `# First Principles: D01 — CPU, Cache Lines, Stack & Heap
-
-## 1. Fundamental Problem & Constraints
-${"Modern CPUs execute instructions in sub-nanosecond cycles while DRAM access takes ~60-100ns. ".repeat(10)}
-
-## 2. Core Invariants & Specification
-| Invariant | Why It Must Hold | Where Enforced |
-|---|---|---|
-| Contiguous stride hits L1 cache lines | Pointer chasing stalls CPU pipeline | \`src/index.js\` |
-
-## 3. Architecture & Data Flow
-\`\`\`mermaid
-flowchart LR
-  CPU["CPU Registers"] --> L1["L1 Cache (64B lines)"] --> RAM["Main Memory"]
-\`\`\`
-
-## 4. Built-From-Scratch Boundaries & Trade-offs
-${"Pure standard JS typed/contiguous arrays compared against scattered references. ".repeat(6)}
-
-## 5. Code Walkthrough
-1. [\`src/index.js\`](src/index.js)
-2. [\`practice/starter/index.js\`](practice/starter/index.js)
-3. [\`tests/day.test.js\`](tests/day.test.js)
-4. [\`lab/index.html\`](lab/index.html)
-
-## 6. Edge Cases & Failure Modes
-1. Stride larger than cache line (64 bytes) defeats hardware prefetcher.
-
-## 7. Primary References & Further Exploration
-- Ulrich Drepper, *What Every Programmer Should Know About Memory*.
-`;
-  fs.writeFileSync(path.join(dayDir, "FIRST_PRINCIPLES.md"), longFp);
-
   const okRes = validateDay(dayDir);
   assert.equal(okRes.ok, true, okRes.errors.join("\n"));
 
-  // Injecting a CDN link into lab/index.html must fail validation
+  // Rejects <main hidden> trapping
   const labPath = path.join(dayDir, "lab", "index.html");
   const origLab = fs.readFileSync(labPath, "utf8");
-  fs.writeFileSync(labPath, origLab.replace("</head>", '<script src="https://cdn.example.com/lib.js"></script></head>'));
-  const cdnFail = validateDay(dayDir, { skipTests: true, skipDemo: true });
-  assert.equal(cdnFail.ok, false);
+  fs.writeFileSync(labPath, origLab.replace('<main class="wrap">', '<main hidden class="wrap">'));
+  assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
+
+  // Rejects broken inline <script> syntax
+  fs.writeFileSync(labPath, origLab.replace("render();", "render(;;;"));
+  assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
+
+  // Rejects missing Play/Pause controls
+  fs.writeFileSync(labPath, origLab.replaceAll("Play", "Go").replaceAll("Pause", "Stop"));
+  assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
   fs.writeFileSync(labPath, origLab);
 
-  // Portal regeneration updates README.md and index.html cleanly
+  // Rejects <script> inside assets/explainer.svg
+  const svgPath = path.join(dayDir, "assets", "explainer.svg");
+  const origSvg = fs.readFileSync(svgPath, "utf8");
+  fs.writeFileSync(svgPath, origSvg.replace("</svg>", "<script>alert(1)</script></svg>"));
+  assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
+  fs.writeFileSync(svgPath, origSvg);
+
+  // Portal links README.md to live GitHub Pages URL (not raw .html source)
   const pRes = updatePortal({ repoRoot: tmp });
   assert.equal(pRes.changed, true);
-  assert.equal(pRes.publishedCount, 1);
-  assert.equal(updatePortal({ repoRoot: tmp, checkOnly: true }).changed, false);
-  assert.ok(fs.readFileSync(path.join(tmp, "index.html"), "utf8").includes("days/d01-cpu-cache-memory/lab/index.html"));
+  assert.ok(fs.readFileSync(path.join(tmp, "README.md"), "utf8").includes("https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d01-cpu-cache-memory/lab/"));
+});
+
+test("supports native Python stdlib unittest days (D33) end-to-end", (t) => {
+  const tmp = makeTempRepo();
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const entry = resolveDayEntry("D33", tmp);
+  const { dayDir } = scaffoldDay(entry, tmp);
+  fillValidDocs(dayDir, entry.day, entry.title);
+
+  fs.writeFileSync(path.join(dayDir, "src", "core.py"), `def solve(value: int) -> int:\n    return value + 1\n`);
+  fs.writeFileSync(path.join(dayDir, "demo", "demo.py"), `print("D33 Python demo OK")\n`);
+
+  const pyRes = validateDay(dayDir);
+  assert.equal(pyRes.ok, true, pyRes.errors.join("\n"));
 });

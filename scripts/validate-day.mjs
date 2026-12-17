@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import {
   ALLOWED_DIFFICULTIES,
@@ -26,7 +27,7 @@ const REQUIRED_FP_SECTIONS = [
 ];
 
 const DISALLOWED_DOC_PATTERNS = [
-  { label: "Unreplaced template placeholder", regex: /\{\{(DAY|TITLE|QUESTION|MODE|MODE_ICON|DOMAIN|DIFFICULTY|LANGUAGE|CODING_TRACK)\}\}/ },
+  { label: "Unreplaced template placeholder", regex: /\{\{(DAY|SLUG|TITLE|QUESTION|MODE|MODE_ICON|DOMAIN|DIFFICULTY|LANGUAGE|CODING_TRACK)\}\}/ },
   { label: "Placeholder TODO text", regex: /\bTODO:\s*Replace with/i },
   { label: "Substack redirect leak", regex: /substack\.com\/redirect/i },
   { label: "Paid newsletter CTA leak", regex: /Upgrade to paid/i },
@@ -43,7 +44,7 @@ export function resolveDayPath(target, repoRoot = getRepoRoot()) {
 }
 
 function checkLocalLinks(markdown, filename, dayDir, errors) {
-  const linkRegex = /\[[^\]]+\]\(([^)]+)\)/g;
+  const linkRegex = /!?\[[^\]]*\]\(([^)]+)\)/g;
   let match;
   while ((match = linkRegex.exec(markdown)) !== null) {
     const rawTarget = match[1].trim();
@@ -87,6 +88,68 @@ function validateMeta(meta, folderName, errors) {
   }
 }
 
+function validateLabHtml(labPath, errors) {
+  const lab = fs.readFileSync(labPath, "utf8");
+  if (lab.trim().length < 1000) errors.push(`lab/index.html is too short (${lab.trim().length} chars; min 1000)`);
+  if (/<(?:script|link|img|iframe)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i.test(lab) || /@import\s+url\(\s*["']?https?:\/\//i.test(lab)) {
+    errors.push("lab/index.html must be 100% self-contained with zero external CDN assets");
+  }
+  if (!/<(canvas|svg)\b/i.test(lab)) errors.push("lab/index.html must contain an interactive <canvas> or <svg>");
+  if (!/<script\b[^>]*>([\s\S]*?)<\/script>/i.test(lab)) {
+    errors.push("lab/index.html must contain inline <script>");
+  }
+  if (/<main\b[^>]*\bhidden\b/i.test(lab)) {
+    errors.push("lab/index.html must not trap the entire playground behind <main hidden>");
+  }
+  if (!/\b(requestAnimationFrame|setInterval)\b/.test(lab)) {
+    errors.push("lab/index.html must implement a real animation loop (requestAnimationFrame or setInterval)");
+  }
+  if (!/\bplay\b/i.test(lab) || !/\bpause\b/i.test(lab)) {
+    errors.push("lab/index.html must expose Play and Pause playback controls");
+  }
+
+  // Verify every inline <script> parses cleanly as valid JS
+  const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+  let match;
+  let idx = 0;
+  while ((match = scriptRegex.exec(lab)) !== null) {
+    idx += 1;
+    const code = match[1];
+    try {
+      new vm.Script(code, { filename: `lab/index.html#script-${idx}` });
+    } catch (err) {
+      errors.push(`lab/index.html inline <script> #${idx} has syntax error: ${err.message}`);
+    }
+  }
+
+  for (const pat of DISALLOWED_DOC_PATTERNS) {
+    if (pat.regex.test(lab)) errors.push(`lab/index.html contains ${pat.label}`);
+  }
+}
+
+function validateExplainerAsset(dayDir, errors) {
+  const svgPath = path.join(dayDir, "assets", "explainer.svg");
+  const gifPath = path.join(dayDir, "assets", "explainer.gif");
+  if (!fs.existsSync(svgPath) && !fs.existsSync(gifPath)) {
+    errors.push("Missing inline GitHub animated visual: assets/explainer.svg (or assets/explainer.gif)");
+    return;
+  }
+  if (fs.existsSync(svgPath)) {
+    const svg = fs.readFileSync(svgPath, "utf8");
+    if (!/<svg\b/i.test(svg)) errors.push("assets/explainer.svg must contain an <svg> root element");
+    if (/<script\b/i.test(svg)) errors.push("assets/explainer.svg must NOT contain <script> (GitHub strips SVG scripts)");
+    if (/(?:href|src)\s*=\s*["']https?:\/\//i.test(svg)) {
+      errors.push("assets/explainer.svg must not reference external URLs");
+    }
+    if (!/(@keyframes|<animate\b|<animateTransform\b)/i.test(svg)) {
+      errors.push("assets/explainer.svg must be animated via CSS @keyframes or SMIL <animate>");
+    }
+    for (const pat of DISALLOWED_DOC_PATTERNS) {
+      if (pat.regex.test(svg)) errors.push(`assets/explainer.svg contains ${pat.label}`);
+    }
+  }
+}
+
 export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}) {
   const folderName = path.basename(dayDir);
   const errors = [];
@@ -117,22 +180,11 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
     }
   }
 
-  // Validate lab/index.html (zero CDN + interactive canvas/svg + inline script)
   const labPath = path.join(dayDir, "lab", "index.html");
-  if (fs.existsSync(labPath)) {
-    const lab = fs.readFileSync(labPath, "utf8");
-    if (lab.trim().length < 600) errors.push(`lab/index.html is too short (${lab.trim().length} chars; min 600)`);
-    if (/(?:src|href)\s*=\s*["']https?:\/\//i.test(lab)) {
-      errors.push("lab/index.html must be 100% self-contained with zero external CDN links");
-    }
-    if (!/<(canvas|svg)\b/i.test(lab)) errors.push("lab/index.html must contain an interactive <canvas> or <svg>");
-    if (!/<script\b/i.test(lab)) errors.push("lab/index.html must contain inline <script>");
-    for (const pat of DISALLOWED_DOC_PATTERNS) {
-      if (pat.regex.test(lab)) errors.push(`lab/index.html contains ${pat.label}`);
-    }
-  }
+  if (fs.existsSync(labPath)) validateLabHtml(labPath, errors);
 
-  // Validate FIRST_PRINCIPLES.md
+  validateExplainerAsset(dayDir, errors);
+
   const fpPath = path.join(dayDir, "FIRST_PRINCIPLES.md");
   if (fs.existsSync(fpPath)) {
     const fp = fs.readFileSync(fpPath, "utf8");
@@ -147,7 +199,6 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
     }
   }
 
-  // Validate README.md
   const readmePath = path.join(dayDir, "README.md");
   if (fs.existsSync(readmePath)) {
     const readme = fs.readFileSync(readmePath, "utf8");
@@ -158,7 +209,6 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
     }
   }
 
-  // Validate package.json & forbidden shortcuts
   const pkgPath = path.join(dayDir, "package.json");
   if (fs.existsSync(pkgPath)) {
     try {
@@ -175,7 +225,6 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
     }
   }
 
-  // Run reference tests, practice smoke load, and demo
   if (errors.length === 0) {
     if (!skipTests) {
       const tRes = runCommand("npm", ["test"], { cwd: dayDir });
@@ -185,10 +234,9 @@ export function validateDay(dayDir, { skipTests = false, skipDemo = false } = {}
         notes.push("tests OK");
       }
 
-      // Verify practice mode loads cleanly (TODO assertion failures expected; syntax/import crashes fail!)
       const pRes = runCommand("npm", ["run", "test:practice"], { cwd: dayDir });
       const combined = `${pRes.stdout}\n${pRes.stderr}`;
-      if (/\b(SyntaxError|ERR_MODULE_NOT_FOUND|ReferenceError)\b/.test(combined)) {
+      if (/\b(SyntaxError|ERR_MODULE_NOT_FOUND|ReferenceError|ImportError|ModuleNotFoundError|IndentationError)\b/.test(combined)) {
         errors.push(`npm run test:practice had syntax/import error: ${combined.slice(0, 600)}`);
       } else {
         notes.push("practice arena loads cleanly");

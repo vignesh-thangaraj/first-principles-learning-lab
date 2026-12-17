@@ -24,7 +24,7 @@ Every day lives in its own zero-dependency folder under `days/` with:
 <!-- DAY_INDEX_START -->
 | Day | Mode | Topic | Domain | Lang | Interactive Lab & Docs |
 |---|---|---|---|---|---|
-| **D01** | 🎮 `interactive-lecture` | CPU, Cache Lines, Stack & Heap | OS & Runtime | JavaScript | [Canvas Lab](days/d01-cpu-cache-memory/lab/index.html) · [Principles](days/d01-cpu-cache-memory/FIRST_PRINCIPLES.md) · [Code](days/d01-cpu-cache-memory/) |
+| **D01** | 🎮 `interactive-lecture` | CPU, Cache Lines, Stack & Heap | OS & Runtime | JavaScript | [▶ Play Lab](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d01-cpu-cache-memory/lab/) · [Principles](days/d01-cpu-cache-memory/FIRST_PRINCIPLES.md) · [Code](days/d01-cpu-cache-memory/) |
 <!-- DAY_INDEX_END -->
 
 ---
