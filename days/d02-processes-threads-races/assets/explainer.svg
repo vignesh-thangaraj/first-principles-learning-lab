@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 372" role="img" aria-labelledby="title desc">
 <title id="title">Two receipts, one recorded</title>
 <desc id="desc">With a one-tick slice A and B both read zero and add one privately. Both store one. The second write loses an update.</desc>
 <style>
@@ -13,7 +13,7 @@ g.step rect{animation:flash 9s infinite}
 @keyframes tick{0%{transform:translateX(0)}15%{transform:translateX(108px)}30%{transform:translateX(216px)}45%{transform:translateX(324px)}60%{transform:translateX(432px)}75%,100%{transform:translateX(540px)}}
 @media(prefers-reduced-motion:reduce){.runner,g.step rect{animation:none}.runner{display:none}}
 </style>
-<rect width="820" height="340" rx="18" fill="#0f172a"/>
+<rect width="820" height="372" rx="18" fill="#0f172a"/>
 <text x="28" y="38" style="font:bold 23px sans-serif">Two jobs finish. Only one gets counted.</text>
 <text x="28" y="68" class="label">ONE CORE   /   SLICE = 1 TICK   /   NO LOCK</text>
 <g text-anchor="middle">
@@ -32,6 +32,14 @@ g.step rect{animation:flash 9s infinite}
 </g>
 <text x="66" y="274">RAM</text>
 <text x="183" y="274">0</text><text x="291" y="274">0</text><text x="399" y="274">0</text><text x="507" y="274">0</text><text x="615" y="274">1</text><text x="723" y="274" style="fill:#ffb779">1</text>
+<g class="label" aria-label="CPU tick numbers">
+<text x="183" y="315" style="font-size:14px;fill:#b6c6de">TICK 1</text>
+<text x="291" y="315" style="font-size:14px;fill:#b6c6de">TICK 2</text>
+<text x="399" y="315" style="font-size:14px;fill:#b6c6de">TICK 3</text>
+<text x="507" y="315" style="font-size:14px;fill:#b6c6de">TICK 4</text>
+<text x="615" y="315" style="font-size:14px;fill:#b6c6de">TICK 5</text>
+<text x="723" y="315" style="font-size:14px;fill:#b6c6de">TICK 6</text>
+</g>
 <rect x="137" y="87" width="92" height="205" fill="#fff" fill-opacity=".04" rx="9" stroke="#b6c6de" class="runner"/>
-<text x="410" y="319" class="label">TIME →     THE SECOND STORE REUSES A STALE READ</text>
+<text x="410" y="351" class="label">TIME →     THE SECOND STORE REUSES A STALE READ</text>
 </g></svg>
