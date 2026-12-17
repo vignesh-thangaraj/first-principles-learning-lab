@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 02 · The missing receipt</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101621;--panel:#192231;--fg:#f1f4f7;--muted:#afbdd0;--line:#344459;--a:#63e3ca;--b:#ffb779;--sub:#111a29;--mark:#243f42}
+:root[data-theme=light]{color-scheme:light;--bg:#f2f4f5;--panel:white;--fg:#142539;--muted:#485e71;--line:#ccd5df;--a:#006e62;--b:#a14608;--sub:#f2f6f9;--mark:#d5f5ee}
+body{margin:auto;max-width:1190px;padding:20px;font:15px/1.5 system-ui;background:var(--bg);color:var(--fg)}
+header,nav,.row,.controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.045em;line-height:1.2;margin:8px 0}
+h2{font-size:18px;letter-spacing:-.025em}p,label,small{color:var(--muted)}
+.eyebrow,h3{font:700 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--a);margin:0}
+.eyebrow:before{content:"";display:inline-block;width:22px;height:12px;margin-right:9px;background:repeating-linear-gradient(90deg,var(--a) 0 4px,transparent 4px 6px);transform:skewX(-18deg)}
+button,input,select,textarea{font:inherit;font-size:14px;color:var(--fg);padding:8px 11px;background:var(--sub);border:1px solid var(--line);border-radius:8px;max-width:100%;min-width:0}
+button,select,summary,input[type=range]{cursor:pointer}button:hover,select:hover,button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
+button:disabled{opacity:.48;cursor:default}button.primary,button.primary:hover{background:var(--a);color:var(--bg);font-weight:750;border-color:transparent}
+nav{margin:20px 0 12px}nav button{font-weight:650;padding:10px 15px}button[aria-pressed=true],.on{background:var(--mark);color:var(--a)}
+a{color:var(--a)}.card{padding:17px;border:1px solid var(--line);border-radius:15px;background:var(--panel);min-width:0}
+.controls{align-items:end}.controls label{display:grid;gap:3px;font-size:13px}.grow{flex:1;min-width:145px}
+input[type=number]{width:90px}.split{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin:12px 0}
+#guide{border-top:1px solid var(--line);margin-top:13px;padding-top:12px}#guide p{margin:5px 0}b,strong{color:var(--fg)}
+#feedback,#msg{color:var(--b)}#feedback:not(:empty),#msg:not(:empty){margin-top:10px}
+canvas{width:100%;display:block;height:290px}#narrator{min-height:52px;border-left:3px solid var(--a);padding-left:12px;margin:8px 0;color:var(--fg)}
+input[type=range]{flex:1;min-width:90px;accent-color:var(--a);padding:0}
+pre,code,output{font:13px/1.65 ui-monospace,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--sub);padding:8px;border-radius:9px;margin:10px 0 16px}
+pre span{display:block;padding:1px 6px;border-radius:4px}pre i{display:inline-block;width:23px;font-style:normal;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}td{border-top:1px solid var(--line);padding:4px;overflow-wrap:anywhere}td:first-child{color:var(--muted)}
+details{padding:9px 0;border-bottom:1px solid var(--line)}summary{font-weight:600}textarea{width:100%;margin:10px 0;resize:vertical}
+#quiz p{margin:8px 0}#quiz button{margin:0 5px 5px 0}#gap{margin-top:12px;overflow-wrap:anywhere}
+#gap pre{margin-bottom:4px}.stack>*+*{margin-top:12px}footer{padding:16px 0}
+@media(max-width:850px){.split{grid-template-columns:1fr}body{padding:12px}.card{padding:12px}nav button{padding:8px}header .row{gap:6px}pre{font-size:12px}}
+</style>
+<header><div class="eyebrow">Studio &nbsp; / &nbsp; 02 &nbsp; · &nbsp; Concurrency</div><div class="row"><a href="https://github.com/vignesh-thangaraj/first-principles-learning-lab/tree/main/days/d02-processes-threads-races">Study guide ↗</a><button id="theme">Light theme</button></div></header>
+<main>
+<h1>The missing receipt</h1>
+<p>Two workers finish a job each. Can the shared counter prove it? Trace one CPU core, then audit its job queue.</p>
+<nav><button data-tab="scheduler">01 &nbsp; Time slices & races</button><button data-tab="cycle">02 &nbsp; Fast / slow</button><button data-tab="partition">03 &nbsp; In-place partition</button></nav>
+<section class="card">
+<div class="row"><button data-preset="0">Typical</button><button data-preset="1">Worst</button><button data-preset="2">Edge</button><button id="free">Free explore</button>
+<label style="margin-left:auto">Engine <select id="engine"><option value="reference">Reference</option><option value="lab" disabled>My Code (lab/starter)</option><option value="compare" disabled>Compare Gap</option></select></label></div>
+<div id="guide"><div class="controls">
+<label class="cpu">Slice (ticks)<input id="quantum" type="number" min="1" max="6"></label>
+<label class="cpu">Jobs each<input id="rounds" type="number" min="1" max="6"></label>
+<label class="cpu grow">Counter update<select id="mode"><option value="unsafe">Unlocked · count++</option><option value="mutex">Mutex · exclusive access</option><option value="atomic">Atomic · single add</option></select></label>
+<label class="grow" id="arrayLabel"><span id="format"></span><input id="array" placeholder="Comma-separated integers"></label>
+<label id="guessLabel"><span id="question"></span><input id="guess" placeholder="Predict first" size="12" autocomplete="off"></label>
+<button class="primary" id="run">Run Input →</button></div>
+<p id="prompt"></p><p id="feedback" role="status"></p><p id="msg" role="alert"></p></div>
+<small id="local">To compare your own code, open the URL printed by <code>npm run lab:viz</code>.</small>
+</section>
+<section id="gap" class="card" hidden></section>
+<div class="split">
+<section class="card"><div class="row"><h3 id="scene">One core</h3><output style="margin-left:auto" id="position"></output></div>
+<canvas aria-label="Current step diagram. State and operation are also available as text."></canvas>
+<p id="narrator" aria-live="polite"></p>
+<div class="row"><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Timeline"></div>
+<div class="row" id="transport"><button id="back" aria-label="Step Back">⏮</button><button id="play" class="primary">▶ Play</button><button id="next" aria-label="Step Forward">⏭</button><button id="replay">↻ Replay</button><label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>
+</section>
+<section class="card"><h3 id="source">Operation map · pseudocode</h3><pre id="code"></pre><h3>Live state inspector</h3><table><tbody id="state"></tbody></table></section>
+</div>
+<div class="split">
+<section class="card stack"><h2>Check your reasoning</h2><p>Pick an answer, then explain what changed.</p><div id="quiz"></div></section>
+<section class="card stack"><h2>Hints for this tab</h2><div id="hints"></div>
+<h2>Blank-sheet reconstruction</h2><p>Rebuild the lost update from memory. Mark the first stale value. How would you protect a debit and credit together?</p>
+<textarea rows="4" id="notes" aria-label="Reconstruction"></textarea><button id="copy">Copy notes</button> <small id="saved"></small>
+<h2>Self-assessment</h2><p>Your own evidence, separate from automated <code>npm run lab:test</code> results. Saved in this browser.</p>
+<select id="level" aria-label="Self-assessment"><option>Choose a level</option><option>Recognize</option><option>Explain</option><option>Predict</option><option>Build and debug</option><option>Transfer</option></select><p id="evidence"></p></section>
+</div>
+</main>
+<footer><a href="https://github.com/vignesh-thangaraj/first-principles-learning-lab/blob/main/days/d02-processes-threads-races/lab/PRACTICE.md">Start the two JavaScript challenges ↗</a></footer>
+<script>
+'use strict'
+// Inline copies of learning/src for offline use. The parity test checks these functions.
+// A single simulator executes each method indivisibly. This is not a cross-worker JS lock.
+function createMutex() {
+  let owner = null
+  function check(id) {
+    if (id !== 'A' && id !== 'B') throw new RangeError('Choose A or B')
+  }
+  return {
+    get owner() { return owner },
+    tryLock(id) {
+      check(id)
+      if (owner !== null) return false
+      owner = id
+      return true
+    },
+    unlock(id) {
+      check(id)
+      if (owner !== id) throw new Error('Only the owner may unlock')
+      owner = null
+    }
+  }
+}
+
+function simulate({ quantum, rounds, mode }, makeLock = createMutex) {
+  if (![quantum, rounds].every(n => Number.isInteger(n) && n >= 1 && n <= 6))
+    throw new RangeError('Quantum and rounds must be integers from 1 to 6')
+  if (!['unsafe', 'mutex', 'atomic'].includes(mode)) throw new RangeError('Unknown mode')
+  const lock = makeLock()
+  const workers = ['A', 'B']
+  const pc = [0, 0], reg = [null, null], done = [0, 0], steps = []
+  let count = 0, i = 0
+  while (done[0] + done[1] < rounds * 2) {
+    const id = workers[i]
+    for (let tick = 1; tick <= quantum && done[i] < rounds; tick++) {
+      if (steps.length >= 120) throw new Error('No progress. Check lock release.')
+      let op
+      if (mode === 'atomic') {
+        op = 'atomic'
+        count++
+        done[i]++
+      } else if (pc[i] === 0 && mode === 'mutex' && !lock.tryLock(id)) {
+        op = 'wait'
+      } else if (pc[i] === 0) {
+        op = 'read'
+        reg[i] = count
+        pc[i] = 1
+      } else if (pc[i] === 1) {
+        op = 'add'
+        reg[i]++
+        pc[i] = 2
+      } else {
+        op = 'write'
+        count = reg[i]
+        done[i]++
+        pc[i] = 0
+        if (mode === 'mutex') lock.unlock(id)
+      }
+      // Copy every private slot so that later writes cannot rewrite history.
+      steps.push({ id, op, count, owner: lock.owner, pc: [...pc], reg: [...reg], done: [...done] })
+      if (op === 'wait') break
+    }
+    i = 1 - i
+  }
+  return { steps, count }
+}
+// Slot 0 is the head. Each integer points to another slot or -1 (end).
+function hasCycle(next, emit = () => {}) {
+  for (const link of next) {
+    if (!Number.isInteger(link) || link < -1 || link >= next.length)
+      throw new RangeError('Links must be slot indices or -1')
+  }
+  let slow = 0, fast = 0
+  while (next.length && fast !== -1 && next[fast] !== -1) {
+    slow = next[slow]
+    fast = next[next[fast]]
+    emit({ slow, fast })
+    if (slow === fast) return true
+  }
+  return false
+}
+// Nonnegative IDs are ready. Only the prefix before cut is certified ready.
+function partition(ids, emit) {
+  for (const id of ids) {
+    if (!Number.isSafeInteger(id)) throw new RangeError('Use safe integer job IDs')
+  }
+  let cut = 0
+  for (let scan = 0; scan < ids.length; scan++) {
+    if (ids[scan] >= 0) {
+      const held = ids[cut]
+      ids[cut] = ids[scan]
+      ids[scan] = held
+      cut++
+    }
+    if (emit) emit({ scan, cut, ids: [...ids] })
+  }
+  return cut
+}
+// Studio presentation
+const $=id=>document.getElementById(id), all=q=>[...document.querySelectorAll(q)]
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
+const presets={
+ scheduler:[[3,1,'unsafe'],[1,1,'unsafe'],[2,1,'unsafe']],
+ cycle:[[1,2,-1],[1,2,3,4,0],[0]],
+ partition:[[-2,0,4,-1],[-2,-4,-1,3,7,9],[0]]
+}
+const prompts={
+ scheduler:['Change the slice to 3 ticks. Hold two jobs and no lock constant. Inspect when B first reads.',
+ 'Change the slice to 1. Hold both jobs constant. Inspect lost receipts when every tick switches workers.',
+ 'Change the slice to 2. Hold both jobs constant. Inspect the register just before A writes.'],
+ cycle:['Change the last link to -1. Hold head 0 constant. Inspect which pointer reaches the end.',
+ 'Change to a full ring. Hold head 0 constant. Inspect how many rounds a five-slot ring needs.',
+ 'Change to one slot. Hold head 0 constant. Inspect the first move before comparing.'],
+ partition:['Change the sign pattern. Hold the zero rule constant. Inspect the first swap.',
+ 'Change to a deferred prefix. Hold the ready rule constant. Inspect how many ready IDs move across the boundary.',
+ 'Change to one zero. Hold the ready rule constant. Inspect whether the cut advances.']
+}
+const lines={
+ scheduler:['choose A first, count = 0','take up to quantum ticks','  if atomic: increment once','  else if lock busy: yield','  else if read: save count¹','  else if add: register += 1','  else: store register²','  record private + shared state','switch to next unfinished worker','¹ take mutex here if enabled','² release after the store'],
+ cycle:['start both at slot 0 if present','while fast has a next slot','  slow = next[slow]','  fast = next[next[fast]]','  compare slow with fast','  if equal: return true','end loop','return false'],
+ partition:['cut = 0','for each scan index','  inspect ids[scan]','  if nonnegative:','    swap with ids[cut]','    advance cut','  else: keep cut fixed','return cut']
+}
+let tab='scheduler',guided=true,frames=[],pos=0,timer,version=0,activeInput
+const fmt=x=>JSON.stringify(x)??'missing'
+function read(){
+ if(tab==='scheduler') return {quantum:+$('quantum').value,rounds:+$('rounds').value,mode:$('mode').value}
+ const raw=$('array').value.trim()
+ if(!raw)return []
+ const items=raw.split(',').map(s=>s.trim())
+ if(items.length>10||items.some(s=>!/^[-]?\d{1,2}$/.test(s))) throw Error('Use up to 10 integers from −99 to 99, separated by commas. Clear for empty.')
+ return items.map(Number)
+}
+function reference(input){
+ const steps=[]
+ if(tab==='scheduler'){const result=simulate(input);return {steps:result.steps,summary:result.count}}
+ if(tab==='cycle')return {steps,summary:hasCycle(input,x=>steps.push(x))}
+ const ids=[...input],cut=partition(ids,x=>steps.push(x))
+ return {steps,summary:{cut,ids}}
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='▶ Play'}
+function clearRun(){
+ version++;pause();pos=0;frames=[];$('gap').hidden=true;$('feedback').textContent=$('msg').textContent=''
+ $('scrub').max=0;render()
+}
+function choose(index){
+ guided=index!==null
+ const cpu=tab==='scheduler', cycle=tab==='cycle'
+ all('.cpu').forEach(e=>e.style.display=cpu?'grid':'none')
+ $('arrayLabel').style.display=cpu?'none':'grid'
+ $('format').textContent=cycle?'Next slots · head 0, end −1':'Job IDs · ready ≥ 0, deferred < 0'
+ $('guessLabel').style.display=guided?'grid':'none'
+ $('question').textContent=cpu?'Final count?':cycle?'Loop? yes / no':'Ready count?'
+ $('guess').value=''
+ if(guided){
+   const input=presets[tab][index]
+   if(cpu)[$('quantum').value,$('rounds').value,$('mode').value]=input
+   else $('array').value=input.join(', ')
+ }
+ $('prompt').textContent=guided?prompts[tab][index]:cpu?'Change one setting. Use 1–6 ticks per slice and 1–6 jobs each. Follow the saved registers.':'Enter up to 10 comma-separated integers (−99 to 99). Clear for empty.'
+ all('[data-preset]').forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+ $('free').setAttribute('aria-pressed',!guided)
+ all('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab))
+ $('hints').replaceChildren()
+ hints[tab].forEach((h,i)=>{
+  const d=document.createElement('details'),s=document.createElement('summary')
+  s.textContent='Level '+(i+1)+' · '+['Question','Invariant','Walkthrough'][i]
+  d.append(s,h);$('hints').append(d)
+ })
+ clearRun()
+}
+function diagnose(data){
+ const {firstDivergence:f,previousValidState:p,diagnosticQuestion:q,gapSummary:g}=data.diagnostics
+ const root=$('gap');root.hidden=false;root.replaceChildren()
+ function add(tag,text){const e=document.createElement(tag);e.textContent=text;root.append(e)}
+ add('h2','Compare Gap · '+g)
+ if(f){
+  add('strong','First meaningful divergence · '+(tab==='scheduler'?'step '+(f.stepIndex+1):'return'))
+  add('pre','Expected '+fmt(f.expected)+'\nActual   '+fmt(f.actual))
+  add('strong','Previous valid state')
+  add('pre',fmt(p));add('p','Diagnostic question · '+q)
+ }
+ add('p','Reference  '+fmt(data.reference.summary)+'   /   My Code  '+fmt(data.lab.summary))
+}
+async function run(){
+ clearRun()
+ const token=version
+ try{
+  const input=read(), engine=$('engine').value
+  const guess=$('guess').value.trim().toLowerCase()
+  if(guided && !(tab==='cycle'?/^(yes|no)$/:/^\d+$/).test(guess)) throw Error('Make a prediction first or select Free explore.')
+  let result=reference(input), learner=engine==='lab'
+  if(engine!=='reference'){
+    const data=await (await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({module:tab,input,engine})})).json()
+    if(version!==token)return
+    if(data.error)throw Error(data.error)
+    if(engine==='compare')diagnose(data)
+    result=learner?data.lab:data.reference
+    if(result.summary?.error)throw Error(result.summary.error)
+    if(learner&&tab==='scheduler'&&result.steps.some(s=>!s||!['pc','reg','done'].every(k=>Array.isArray(s[k])))) throw Error('Malformed snapshots. Use Compare Gap to inspect them.')
+  }
+  const x=result.summary
+  if(x===undefined)throw Error('Missing return value. Check Compare Gap.')
+  const answer=tab==='cycle'?(x?'yes':'no'):tab==='partition'?x.cut:x
+  const why=tab==='scheduler'?(input.mode==='atomic'?'The add has no switch point inside.':input.mode==='mutex'?'The owner keeps the lock across slices.':x===2*input.rounds?'All writes counted on this schedule. Try a shorter slice.':'A saved value replaced a newer count. Inspect both reads before the write.')+' What changes with another guard?':
+   tab==='cycle'?(x?'Both pointers meet after moving. Which link would you cut?':'The fast path runs out. What would make a loop?'):
+   'Every nonnegative ID takes one prefix slot. What if zero meant deferred?'
+  $('feedback').textContent=(guided?((tab==='cycle'?guess:+guess)===answer?'Correct. ':'You predicted '+guess+'. '):'')+
+   (learner?'My Code returned '+fmt(x)+'. Use Compare Gap to check it.':'Result · '+answer+'. '+why)
+  activeInput=input
+  frames=[{start:true},...result.steps]
+  if(tab!=='scheduler'||learner)frames.push({end:true,value:x,learner})
+  $('scrub').max=frames.length-1
+  $('source').textContent=learner&&tab!=='scheduler'?'My Code · input and return only':'Operation map · pseudocode'
+  $('scene').textContent=(learner?'My Code':'Reference')+' / '+({scheduler:'One CPU core',cycle:'Retry links',partition:'Ready queue'})[tab]
+  render();play()
+ }catch(err){if(version===token)$('msg').textContent=err.message}
+}
+function render(){
+ const f=frames[pos]||{start:true}, input=activeInput
+ const w=canvas.clientWidth,d=window.devicePixelRatio||1
+ canvas.width=w*d;canvas.height=290*d;ctx.scale(d,d)
+ const css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue('--'+k)
+ function box(x,y,width,h,fill='sub',edge='line'){
+  ctx.beginPath();ctx.roundRect(x,y,width,h,9);ctx.fillStyle=col(fill);ctx.fill();ctx.strokeStyle=col(edge);ctx.stroke()
+ }
+ function text(s,x,y,c='fg',size=13,max=w-10){
+  ctx.fillStyle=col(c);ctx.textAlign='center';ctx.font='600 '+size+'px ui-monospace,monospace';ctx.fillText(String(s),x,y,max)
+ }
+ let line=0,state={},story='',code=lines[tab]
+ $('position').textContent='Step '+pos+' / '+Math.max(0,frames.length-1)
+ $('scrub').value=pos
+ all('#transport button,#scrub').forEach(b=>b.disabled=frames.length<2)
+ $('back').disabled=!pos;$('next').disabled=pos>=frames.length-1
+ if(!frames.length){
+  $('source').textContent='Operation map · pseudocode'
+  $('scene').textContent='Ready / '+tab
+  const labels=tab==='scheduler'?['A','RAM','B']:tab==='cycle'?['0','1','…']:['≥ 0','cut','< 0']
+  ctx.strokeStyle=col('line');ctx.beginPath();ctx.moveTo(w*.18,135);ctx.lineTo(w*.82,135);ctx.stroke()
+  labels.forEach((s,i)=>{let x=w*(.18+.32*i);box(x-36,99,72,72,'sub',['a','line','b'][i]);text(s,x,142,['a','fg','b'][i],20)})
+  text(guided?'PREDICT FIRST':'FREE EXPLORE',w/2,224,'muted')
+  story=guided?'Enter a prediction, then select Run Input.':'Adjust the input, then run to trace every step.'
+ }else if(tab==='scheduler'){
+  const s=f.end?frames[pos-1]:f
+  const pc=s.pc||[0,0],reg=s.reg||[null,null],done=s.done||[0,0],count=f.end?f.value:s.count??0
+  const completed=done[0]+done[1]
+  const prior=frames.slice(1,pos+1).filter(r=>!r.end)
+  const switches=prior.filter((r,i)=>i&&prior[i-1].id!==r.id).length
+  box(1,10,w-2,72)
+  text('SHARED RAM',w*.25,35,'muted',12)
+  text(count,w*.25,67,'fg',27)
+  text('LOCK   '+(input.mode==='mutex'?s.owner??'free':'off'),w*.73,38,'a')
+  text(completed+' / '+input.rounds*2+' jobs',w*.73,63)
+  const width=(w-14)/2
+  for(let i=0;i<2;i++){
+    const id='AB'[i], x=1+(width+12)*i, c=i?'b':'a',cx=x+width/2
+    const next=done[i]===input.rounds?'done':input.mode==='atomic'?'atomic':['read','add','write'][pc[i]]
+    box(x,98,width,102,s.id===id?'mark':'sub',s.id===id?c:'line')
+    text(id+' / '+(s.id===id?s.op:'saved'),cx,123,c,15)
+    text('reg  '+(reg[i]??'·'),cx,156,'fg',20)
+    text('next  '+next,cx,184,'muted')
+    state[id+' · reg / next / jobs']=(reg[i]??'empty')+' / '+next+' / '+done[i]
+  }
+  const n=Math.floor(w/33),recent=prior.slice(-n)
+  text('CPU TICKS  ·  '+(prior.length>n?'last '+n:'oldest first'),w/2,226,'muted',12)
+  recent.forEach((r,i)=>{const x=(w-recent.length*33)/2+33*i,c=r.id==='A'?'a':'b';box(x+2,239,29,34,'sub',c);text(r.id+(r.op==='wait'?'!':''),x+16,261,c)})
+  state['Shared / completed']=count+' / '+completed
+  state['Owner / switches']=(s.owner??'none')+' / '+switches
+  line=({atomic:2,wait:3,read:4,add:5,write:6})[s.op]??0
+  const before=frames[pos-1]?.count??0
+  story=f.start?'Both workers are ready. A goes first.':f.end?'Returned count '+count+'.':s.id+' · '+({
+   atomic:'One indivisible add changes '+before+' to '+count+'.',
+   wait:'Lock held by '+s.owner+'. Yield without reading or advancing. A ! marks a wait.',
+   read:(input.mode==='mutex'?'Acquire the lock. ':'')+'Copy '+count+' from RAM into a private register.',
+   add:'Add one privately. RAM still holds '+count+'.',
+   write:'Store the saved result. RAM goes from '+before+' to '+count+'. '+(count<=before?'A job finished without increasing the count.':'')+(input.mode==='mutex'?' Release the lock.':'')
+  })[s.op]
+  if(f.end){code=['return count'];line=0}
+ }else{
+  const cycle=tab==='cycle',s=f.end?frames[pos-1]:f
+  const a=cycle?input:f.end?f.value.ids:s.ids??input
+  const cut=f.end&&!cycle?f.value.cut:s.cut??0
+  const slow=s.slow??(a.length?0:-1),fast=s.fast??(a.length?0:-1)
+  const cols=Math.min(5,Math.max(1,a.length)),dx=w/cols
+  text(cycle?'S = slow    F = fast    −1 = end':'GREEN = READY   ·   ORANGE = DEFERRED',w/2,24,'muted',12)
+  if(!a.length)text('Empty queue',w/2,140)
+  a.forEach((v,i)=>{
+   const x=dx*(i%cols),y=55+Math.floor(i/cols)*111,cx=x+dx/2
+   const mark=cycle?(slow===i?'S':'')+(fast===i?'F':''):s.scan===i?'scan':''
+   text('['+i+']',cx,y,'muted',12)
+   box(x+3,y+10,dx-6,48,mark?'mark':'sub',mark?'a':'line')
+   text(cycle?'→'+v:v,cx,y+41,cycle?'fg':v>=0?'a':'b',17)
+   if(mark)text(mark,cx,y+76,'a')
+  })
+  if(cycle){
+   line=f.end?(f.value?5:7):f.start?0:4
+   state={'Slow / fast':slow+' / '+fast,'Links':a.join(', ')}
+   story=f.start?'Start at the head if present. Compare only after moving.':f.end?(f.value?'Loop detected.':'No reachable loop.'):'Slow moves one link to '+slow+'. Fast moves two to '+fast+'. '+(slow===fast?'They meet.':'They are apart.')
+  }else{
+   line=f.end?7:f.start?0:cut>(frames[pos-1].cut??0)?5:6
+   state={'Scan / cut':(s.scan??'·')+' / '+cut,'Queue':a.join(', ')}
+   story=f.start?'The certified ready prefix is empty.':f.end?'Returned cut '+cut+'.':line===5?'Move the ready ID to slot '+(cut-1)+' and advance the cut to '+cut+'.':'Deferred ID. Keep the cut at '+cut+'.'
+  }
+  if($('engine').value==='lab'){
+   code=['input','return result'];line=f.end?1:0
+   story=f.end?'My Code returned '+fmt(f.value):'Original input. Intermediate steps are private.'
+   state=f.end?{Return:fmt(f.value)}:{Input:fmt(input)}
+  }
+ }
+ $('narrator').textContent=story
+ $('code').replaceChildren(...code.map((row,i)=>{
+  const el=document.createElement('span'),n=document.createElement('i')
+  n.textContent=i+1;el.append(n,row)
+  if(i===line&&frames.length)el.className='on'
+  return el
+ }))
+ $('state').replaceChildren(...Object.entries(state).map(pair=>{
+  const row=document.createElement('tr')
+  for(const v of pair)row.insertCell().textContent=v
+  return row
+ }))
+}
+function seek(n){pause();pos=n;render()}
+function play(){
+ if(timer)return pause()
+ if(pos===frames.length-1)seek(0)
+ $('play').textContent='⏸ Pause'
+ timer=setInterval(()=>{pos++;render();if(pos===frames.length-1)pause()},1050/+$('speed').value)
+}
+$('back').onclick=()=>seek(pos-1);$('next').onclick=()=>seek(pos+1)
+$('scrub').oninput=e=>seek(+e.target.value)
+$('play').onclick=play;$('replay').onclick=()=>{seek(0);play()}
+$('speed').onchange=()=>{if(timer){pause();play()}}
+$('theme').onclick=()=>{
+ const r=document.documentElement, dark=r.dataset.theme==='dark'
+ r.dataset.theme=dark?'light':'dark';$('theme').textContent=dark?'Dark theme':'Light theme';render()
+}
+all('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;choose(0)})
+all('[data-preset]').forEach(b=>b.onclick=()=>choose(+b.dataset.preset))
+$('free').onclick=()=>choose(null)
+for(const id of ['array','quantum','rounds','mode'])$(id).oninput=()=>choose(null)
+$('engine').onchange=clearRun
+$('run').onclick=run
+$('guess').oninput=clearRun
+$('guess').onkeydown=e=>{if(e.key==='Enter')run()}
+window.addEventListener('resize',render)
+const hints={
+ scheduler:['Which state survives a switch?','One owner from read through write. A wait cannot advance the program counter.','At slice 1, A saves zero. Does B get to read before A adds? Try both modes.'],
+ cycle:['How fast does the gap change inside a ring?','Check for the end before taking two hops. Compare after moving.','Trace 1, 2, 1. After one round the pointers are at 1 and 2.'],
+ partition:['Where does the next ready ID belong?','Everything before cut is ready. From cut to scan (exclusive) all IDs are deferred.','For −2, 0, 4 the first ready ID belongs at slot 0. What must happen to −2?']
+}
+const quiz=[
+ ['Can a race occur with only one core?',['Yes','No'],0,'A switch between read and write lets B use the same old value.'],
+ ['Which state resumes with a thread?',['Shared count','Program counter'],1,'The next instruction travels with the thread. Another worker can change RAM.'],
+ ['300 stacks touch 64 KiB each. Total?',['18.75 MiB','300 MiB'],0,'300 × 64 / 1024 = 18.75 MiB. A larger reservation can stay untouched.'],
+ ['Does locking only the store prevent a lost update?',['Yes','No'],1,'Both workers can already have computed 1 before either store acquires the lock.'],
+ ['Which operation protects the whole increment?',['Atomic store','Atomic add'],1,'An atomic store can still publish an old calculation. An atomic add includes the read.']
+]
+for(const [q,options,correct,reason] of quiz){
+ const title=document.createElement('p'),answer=document.createElement('p')
+ title.textContent=q;$('quiz').append(title)
+ options.forEach((label,i)=>{
+  const b=document.createElement('button');b.textContent=label
+  b.onclick=()=>answer.textContent=(i===correct?'Correct. ':'Try again. ')+reason
+  $('quiz').append(b)
+ })
+ $('quiz').append(answer)
+}
+function evidence(){
+ $('evidence').textContent=['','Identify a private register.','Explain why both reads see zero.','Predict a new schedule.','Fix and diagnose a failed test.','Defend a guard for a different system.'][$('level').selectedIndex]
+}
+for(const [id,key] of [['notes','fp_explainer_D02'],['level','fp_self_assess_D02']]){
+ try{$(id).value=localStorage.getItem(key)??$(id).value}catch{$('saved').textContent='Storage unavailable'}
+ $(id).oninput=()=>{evidence();try{localStorage.setItem(key,$(id).value);$('saved').textContent='Saved locally'}catch{$('saved').textContent='Storage unavailable'}}
+}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('notes').value);$('saved').textContent='Copied'}catch{$('notes').select();$('saved').textContent='Selected. Use your copy shortcut.'}}
+evidence();choose(0)
+if(['127.0.0.1','localhost','[::1]'].includes(location.hostname))
+ fetch('/api/capabilities').then(r=>r.json()).then(c=>{
+  if(c.localViz&&c.day==='D02'){
+    all('#engine option').forEach(o=>o.disabled=false)
+    $('local').textContent='Local lab connected. Save your edits, then run again. Compare Gap plays the reference trace.'
+  }
+ }).catch(()=>{})
+</script>
+</html>

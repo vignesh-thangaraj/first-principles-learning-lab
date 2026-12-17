@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" role="img" aria-labelledby="title desc">
+<title id="title">Two receipts, one recorded</title>
+<desc id="desc">With a one-tick slice A and B both read zero and add one privately. Both store one. The second write loses an update.</desc>
+<style>
+text{font:600 18px monospace;fill:#e9efff}
+.label{font:700 15px sans-serif;letter-spacing:2px;fill:#b6c6de}
+.a text{fill:#63e3ca}.b text{fill:#ffb779}
+rect.tile{fill:#1e293b;stroke:#3a4962}
+.a .tile{stroke:#63e3ca}.b .tile{stroke:#ffb779}
+g.step rect{animation:flash 9s infinite}
+@keyframes flash{0%,13%{fill:#405675;stroke-width:3px}16%,100%{fill:#1e293b;stroke-width:1px}}
+.runner{animation:tick 9s steps(1,end) infinite}
+@keyframes tick{0%{transform:translateX(0)}15%{transform:translateX(108px)}30%{transform:translateX(216px)}45%{transform:translateX(324px)}60%{transform:translateX(432px)}75%,100%{transform:translateX(540px)}}
+@media(prefers-reduced-motion:reduce){.runner,g.step rect{animation:none}.runner{display:none}}
+</style>
+<rect width="820" height="340" rx="18" fill="#0f172a"/>
+<text x="28" y="38" style="font:bold 23px sans-serif">Two jobs finish. Only one gets counted.</text>
+<text x="28" y="68" class="label">ONE CORE   /   SLICE = 1 TICK   /   NO LOCK</text>
+<g text-anchor="middle">
+<path d="M128 130H777 M128 199H777 M128 268H777" stroke="#36445c" stroke-dasharray="4 5"/>
+<g class="a">
+<text x="66" y="136">Worker A</text>
+<g class="step"><rect class="tile" x="135" y="106" width="96" height="48" rx="9"/><text x="183" y="136">read 0</text></g>
+<g class="step"><rect class="tile" x="351" y="106" width="96" height="48" rx="9" style="animation-delay:2.7s"/><text x="399" y="136">0 + 1</text></g>
+<g class="step"><rect class="tile" x="567" y="106" width="96" height="48" rx="9" style="animation-delay:5.4s"/><text x="615" y="136">write 1</text></g>
+</g>
+<g class="b">
+<text x="66" y="205">Worker B</text>
+<g class="step"><rect class="tile" x="243" y="175" width="96" height="48" rx="9" style="animation-delay:1.35s"/><text x="291" y="205">read 0</text></g>
+<g class="step"><rect class="tile" x="459" y="175" width="96" height="48" rx="9" style="animation-delay:4.05s"/><text x="507" y="205">0 + 1</text></g>
+<g class="step"><rect class="tile" x="675" y="175" width="96" height="48" rx="9" style="animation-delay:6.75s"/><text x="723" y="205">write 1</text></g>
+</g>
+<text x="66" y="274">RAM</text>
+<text x="183" y="274">0</text><text x="291" y="274">0</text><text x="399" y="274">0</text><text x="507" y="274">0</text><text x="615" y="274">1</text><text x="723" y="274" style="fill:#ffb779">1</text>
+<rect x="137" y="87" width="92" height="205" fill="#fff" fill-opacity=".04" rx="9" stroke="#b6c6de" class="runner"/>
+<text x="410" y="319" class="label">TIME →     THE SECOND STORE REUSES A STALE READ</text>
+</g></svg>

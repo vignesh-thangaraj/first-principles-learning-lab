@@ -16,13 +16,14 @@ Every day under `days/<slug>/` is organized into **3 clean learning zones**:
 ## 72-Day Progress Index
 
 <!-- DAY_STATS_START -->
-**Published Days:** 1 / 72 · **Interactive Explainers:** 1 · **Last Updated:** 2026-12-17
+**Published Days:** 2 / 72 · **Interactive Explainers:** 2 · **Last Updated:** 2026-12-17
 <!-- DAY_STATS_END -->
 
 <!-- DAY_INDEX_START -->
 | Day | Mode | Topic | Domain | Difficulty · Lang | Studio Links |
 |---|---|---|---|---|---|
 | **D01** | 🎮 `interactive-lecture` | CPU, Cache Lines, Stack & Heap | OS & Runtime | Foundational · JavaScript | [▶ Play Explainer](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d01-cpu-cache-memory/explainer/) · [Why & Guide](days/d01-cpu-cache-memory/README.md) · [Learning](days/d01-cpu-cache-memory/learning/) · [Lab](days/d01-cpu-cache-memory/lab/PRACTICE.md) |
+| **D02** | 🎮 `interactive-lecture` | Processes, Threads, Context Switching & Race Conditions | Concurrency | Foundational · JavaScript | [▶ Play Explainer](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d02-processes-threads-races/explainer/) · [Why & Guide](days/d02-processes-threads-races/README.md) · [Learning](days/d02-processes-threads-races/learning/) · [Lab](days/d02-processes-threads-races/lab/PRACTICE.md) |
 <!-- DAY_INDEX_END -->
 
 ---

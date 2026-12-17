@@ -1,0 +1,12 @@
+{
+  "name": "d02-processes-threads-races",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test learning/tests/*.test.js",
+    "demo": "node learning/demo/demo.js",
+    "lab:test": "node --test lab/tests/*.test.js",
+    "lab:viz": "node ../../scripts/lab-viz.mjs ."
+  }
+}

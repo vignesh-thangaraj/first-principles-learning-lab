@@ -1,0 +1,60 @@
+{
+  "day": "D02",
+  "dayNumber": 2,
+  "week": 1,
+  "phase": 1,
+  "mode": "interactive-lecture",
+  "slug": "d02-processes-threads-races",
+  "folder": "d02-processes-threads-races",
+  "date": "2026-12-17",
+  "title": "Processes, Threads, Context Switching & Race Conditions",
+  "domain": "Concurrency",
+  "difficulty": "Foundational",
+  "language": "JavaScript",
+  "repoTarget": "first-principles-learning-lab",
+  "existingChallenge": null,
+  "learningQualityVersion": "1.0",
+  "summary": "Follow two receipt workers through a context switch, recover lost updates with a mutex or atomic add, and inspect the queue with two pointers.",
+  "primitives": [
+    "OS scheduler time slices",
+    "PCB",
+    "thread stack RAM cost",
+    "race conditions",
+    "mutexes & atomics"
+  ],
+  "prerequisites": [
+    "D01 registers, stack frames and pointer traversal"
+  ],
+  "preparesFor": [
+    "D03 thread-per-socket cost and readiness queues"
+  ],
+  "corePrinciples": [
+    "A context switch preserves private progress while shared memory can change",
+    "The entire counter update must be indivisible or protected",
+    "Pointer distance and partition boundaries make queue checks possible in constant extra space"
+  ],
+  "fromScratchPrimitives": [
+    "Round-robin scheduler",
+    "Read-modify-write trace",
+    "Mutex ownership",
+    "Atomic increment model",
+    "Floyd cycle detection",
+    "In-place partition"
+  ],
+  "forbiddenShortcuts": [],
+  "hasInteractiveExplainer": true,
+  "hasLabPractice": true,
+  "dsaTopic": "Two Pointers II (fast/slow pointers & in-place partitioning)",
+  "entryPoints": {
+    "readme": "README.md",
+    "explainer": "explainer/index.html",
+    "svg": "assets/explainer.svg",
+    "learningSrc": "learning/src/index.js",
+    "learningDemo": "learning/demo/demo.js",
+    "learningTests": "learning/tests/learning.test.js",
+    "labPractice": "lab/PRACTICE.md",
+    "labStarter": "lab/starter/index.js",
+    "labTests": "lab/tests/lab.test.js",
+    "vizAdapter": "lab/viz-adapter.mjs"
+  }
+}
