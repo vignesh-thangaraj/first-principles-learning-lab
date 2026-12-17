@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D01 · CPU, Cache Lines, Stack &amp; Heap — Input-Driven Interactive Explainer</title>
+  <style>
+    :root[data-theme="dark"] {
+      --bg: #0b0f17; --card: #141b29; --card-alt: #1b2436; --border: #2a3750;
+      --fg: #eef3fc; --muted: #98a6c0; --primary: #5294ff;
+      --success: #22c55e; --warning: #f59e0b; --error: #f87171; --purple: #a78bfa;
+    }
+    :root[data-theme="light"] {
+      --bg: #f4f7fb; --card: #ffffff; --card-alt: #edf2f9; --border: #d4deec;
+      --fg: #131a29; --muted: #52607a; --primary: #2563eb;
+      --success: #16a34a; --warning: #d97706; --error: #dc2626; --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.55 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 64px; display: grid; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .pill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--primary); display: inline-block; }
+    button, select, input[type="text"], input[type="number"] {
+      font: inherit; font-size: 13px; padding: 7px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card-alt); color: var(--fg);
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--primary); }
+    button.primary, button.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    button.good { background: var(--success); color: #052e16; border-color: var(--success); font-weight: 700; }
+    .input-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card-alt); border: 1px solid var(--border); }
+    .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .studio { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 12px; }
+    @media (max-width: 860px) { .studio { grid-template-columns: 1fr; } }
+    canvas { width: 100%; height: 340px; display: block; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font: 12px/1.62 ui-monospace, SFMono-Regular, monospace; overflow-x: auto;
+    }
+    .code-line { padding: 2px 6px; border-radius: 4px; white-space: pre; color: var(--muted); }
+    .code-line.hl { background: color-mix(in srgb, var(--primary) 24%, transparent); color: var(--fg); font-weight: 700; border-left: 3px solid var(--primary); }
+    .state-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font: 12px ui-monospace, monospace; }
+    .kv { background: var(--card-alt); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; overflow: hidden; text-overflow: ellipsis; }
+    .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card-alt); border: 1px solid var(--border); }
+    .narrator { padding: 11px 14px; border-left: 3px solid var(--primary); background: var(--card-alt); border-radius: 6px; font-size: 13px; }
+    .gap-banner { padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--card-alt); font-size: 13px; }
+    .gap-ok { border-color: var(--success); }
+    .gap-warn { border-color: var(--warning); }
+    .gap-err { border-color: var(--error); }
+    .muted { color: var(--muted); font-size: 12px; }
+    .quiz-item { padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-alt); display: grid; gap: 8px; }
+    textarea { width: 100%; min-height: 98px; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; }
+    code { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; color: var(--primary); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="card row">
+      <div>
+        <span class="pill">D01 / 72 · 🎮 Input-Driven Interactive Explainer</span>
+        <h1 style="margin:6px 0 4px; font-size:22px;">CPU, Cache Lines, Stack &amp; Heap</h1>
+        <p class="muted" style="margin:0;">Type your own inputs, watch the real algorithm &amp; hardware execute with live code-line highlighting, then plug in your <code>lab/starter/</code> code via <code>npm run lab:viz</code> to Compare Gap!</p>
+      </div>
+      <div class="row">
+        <a href="https://github.com/vignesh-thangaraj/first-principles-learning-lab/tree/main/days/d01-cpu-cache-memory" target="_blank" rel="noreferrer" class="pill">Why &amp; Guide (README)</a>
+        <button id="btn-theme" type="button">Light / Dark</button>
+      </div>
+    </header>
+
+    <!-- Main Interactive Google-Canvas Studio -->
+    <section class="card">
+      <!-- Module Tabs + Plug-and-Play Engine Switcher -->
+      <div class="row">
+        <div id="mod-tabs" class="row" style="justify-content:flex-start;">
+          <button type="button" class="active" data-mod="0">Module 1 · CPU Cache Trace</button>
+          <button type="button" data-mod="1">Module 2 · Stack vs Heap</button>
+          <button type="button" data-mod="2">Module 3 · Two Pointers Order Match</button>
+        </div>
+        <div class="row" style="justify-content:flex-start;">
+          <span class="muted">Engine:</span>
+          <button type="button" class="active" data-engine="reference">Reference (learning/src)</button>
+          <button type="button" data-engine="lab">My Code (lab/starter)</button>
+          <button type="button" data-engine="compare">Compare Gap</button>
+        </div>
+      </div>
+
+      <!-- Dynamic Custom Input Bar -->
+      <div id="input-bar" class="input-bar"></div>
+
+      <!-- Engine & Compare Gap Banner -->
+      <div id="gap-banner" class="gap-banner">
+        <strong>Reference Mode:</strong> Type any custom input above and hit <strong>Run Input</strong> or <strong>▶ Play</strong>. Run <code>npm run lab:viz</code> locally to plug in your <code>lab/starter/</code> code and Compare Gap live!
+      </div>
+
+      <!-- Split Canvas + Live Code & State Inspector -->
+      <div class="studio">
+        <canvas id="sim-canvas" aria-label="Input-driven interactive Canvas visualization"></canvas>
+        <div style="display:grid; gap:10px; align-content:start;">
+          <div>
+            <div class="muted" style="margin-bottom:4px;font-weight:700;">LIVE EXECUTING CODE</div>
+            <div id="code-box" class="code-box"></div>
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:4px;font-weight:700;">LIVE STATE INSPECTOR</div>
+            <div id="state-box" class="state-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Animation Transport Bar -->
+      <div class="transport">
+        <button id="btn-play" class="primary" type="button">▶ Play</button>
+        <button id="btn-prev" type="button">⏮ Step</button>
+        <button id="btn-next" type="button">⏭ Step</button>
+        <button id="btn-reset" type="button">↻ Replay</button>
+        <input id="scrubber" type="range" min="0" max="0" value="0" style="flex:1; min-width:120px;" />
+        <span id="step-counter" class="muted" style="font-family:monospace;">0 / 0</span>
+        <label class="muted">Speed
+          <select id="sel-speed">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="narrator" class="narrator">Press ▶ Play or scrub the timeline to trace your custom input step by step.</div>
+    </section>
+
+    <!-- Prediction Bet + Micro-Quiz -->
+    <section class="card">
+      <h2 style="margin:0; font-size:16px;">Check Your Mental Model (3 Quick Invariant Questions)</h2>
+      <div id="quiz-box" style="display:grid; gap:10px;"></div>
+    </section>
+
+    <!-- Progressive Lab Hint Ladder + Blank-Sheet Boss -->
+    <section class="card">
+      <div class="row">
+        <h2 style="margin:0; font-size:16px;">Practice Lab Hints &amp; Blank-Sheet Boss Fight</h2>
+        <button id="btn-copy" type="button">Copy Boss Answer</button>
+      </div>
+      <div style="display:grid; gap:6px;">
+        <details><summary style="cursor:pointer;font-weight:600;">Hint 1 · Cache-Line Address Mapping (No Spoilers)</summary>
+          <p class="muted">Every 64-byte line starts at multiples of 64: byte addresses 0..63 map to line 0, 64..127 map to line 1. Use integer floor division <code>Math.floor(addr / lineBytes)</code>.</p>
+        </details>
+        <details><summary style="cursor:pointer;font-weight:600;">Hint 2 · Subtle LRU Bug to Watch For</summary>
+          <p class="muted">An L1 HIT must ALSO move that line to the front (most-recently-used position) — not just misses! Otherwise hot lines get evicted prematurely.</p>
+        </details>
+        <details><summary style="cursor:pointer;font-weight:600;">Hint 3 · Two-Pointer Invariant Proof</summary>
+          <p class="muted">If <code>sortedPrices[left] + sortedPrices[right] &lt; target</code>, pairing <code>left</code> with ANY smaller index to the left of <code>right</code> is even smaller — so advancing <code>left++</code> never skips a valid answer.</p>
+        </details>
+      </div>
+      <textarea id="boss-note" placeholder="Close the docs and derive from memory: (1) Why does a packed Int32Array beat linked nodes? (2) Why can a Heap object outlive its Stack frame? (3) Why is Two Pointers guaranteed O(n)?"></textarea>
+      <span id="copy-status" class="muted"></span>
+    </section>
+  </main>
+
+  <script>
+    const LAB_KEY = "fp_explainer_D01_v3";
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(LAB_KEY) || "{}"); } catch {}
+    const persist = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(saved)); } catch {} };
+
+    const root = document.documentElement;
+    const canvas = document.getElementById("sim-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const CODE_MODULES = [
+      [
+        "for (const addr of addresses) {",
+        "  const line = Math.floor(addr / 64);",
+        "  if (l1.includes(line))      { cycles += 4;   /* L1 HIT */ }",
+        "  else if (l2.includes(line)) { cycles += 14;  /* L2 HIT */ }",
+        "  else                        { cycles += 180; /* DRAM STALL */ }",
+        "  touchLRU(l1, line, l1Cap);  // refresh MRU, evict LRU tail",
+        "  touchLRU(l2, line, 12);",
+        "}"
+      ],
+      [
+        "function enterFrame(fnName) {",
+        "  stack.push(frame(fnName));      // O(1) contiguous bump",
+        "  const ptr = heap.alloc(obj);    // scattered address",
+        "  frame.localPtr = ptr;",
+        "}",
+        "function returnFrame() {",
+        "  stack.pop();                    // O(1) instant reclaim",
+        "  if (!retainedByClosure) gcMark(ptr);",
+        "}"
+      ],
+      [
+        "let left = 0, right = prices.length - 1;",
+        "while (left < right) {",
+        "  const sum = prices[left] + prices[right];",
+        "  if (sum === target) return [left, right]; // FOUND!",
+        "  if (sum < target)   left++;               // rule out left",
+        "  else                right--;              // rule out right",
+        "}",
+        "return null; // pointers crossed -> provably impossible"
+      ]
+    ];
+
+    let mod = 0;
+    let engine = "reference";
+    let localVizAvailable = false;
+    let trace = [];
+    let comparePayload = null;
+    let step = 0;
+    let frac = 0;
+    let playing = false;
+    let lastTs = 0;
+
+    // Editable custom inputs per module
+    const inputs = {
+      addresses: "0, 4, 8, 12, 16, 20, 64, 68, 72, 0, 4",
+      l1Cap: 4,
+      calls: "main, parseOrder, matchBook, reserveMargin, emitFill",
+      retainClosure: true,
+      prices: "2, 5, 8, 12, 16, 23, 38, 56",
+      target: 28,
+      algoMode: "two" // "two" or "brute"
+    };
+
+    function parseNums(raw) {
+      return String(raw || "").split(/[,\s]+/).map((x) => x.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
+    }
+
+    function simCacheLocal(addresses, l1Cap) {
+      const l1 = [], l2 = [], steps = [];
+      let totalCycles = 0, l1Hits = 0, l2Hits = 0, ramFetches = 0;
+      const touch = (arr, line, cap) => {
+        const i = arr.indexOf(line);
+        if (i !== -1) arr.splice(i, 1);
+        arr.unshift(line);
+        return arr.length > cap ? arr.pop() : null;
+      };
+      addresses.forEach((addr, idx) => {
+        const safeAddr = Math.max(0, Math.floor(addr));
+        const lineId = Math.floor(safeAddr / 64);
+        let tier = "RAM", cost = 180, execLine = 4;
+        if (l1.includes(lineId)) { tier = "L1"; cost = 4; execLine = 2; l1Hits++; }
+        else if (l2.includes(lineId)) { tier = "L2"; cost = 14; execLine = 3; l2Hits++; }
+        else { ramFetches++; }
+        totalCycles += cost;
+        const evictedL1 = touch(l1, lineId, l1Cap);
+        touch(l2, lineId, 12);
+        steps.push({
+          step: idx + 1, address: safeAddr, lineId, tier, cost, execLine, evictedL1,
+          l1: [...l1], l2: [...l2], totalCycles,
+          missRate: Number((((l2Hits + ramFetches) / (idx + 1)) * 100).toFixed(1)),
+          caption: tier === "L1"
+            ? `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} HIT in L1 (4 cyc)! Spatial locality paid off.`
+            : tier === "L2"
+              ? `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} missed L1, rescued by L2 (14 cyc).`
+              : `Read #${idx + 1}: addr ${safeAddr} -> Line #${lineId} MISSED both -> 180-cycle DRAM stall fetching 64B line${evictedL1 !== null ? ` (evicted L1 #${evictedL1})` : ""}.`
+        });
+      });
+      const reads = addresses.length;
+      return {
+        steps,
+        summary: {
+          reads, l1Hits, l2Hits, ramFetches, totalCycles,
+          avgCycles: reads ? Number((totalCycles / reads).toFixed(1)) : 0,
+          l1MissRate: reads ? Number((((l2Hits + ramFetches) / reads) * 100).toFixed(1)) : 0
+        }
+      };
+    }
+
+    function simStackLocal(calls, retainClosure) {
+      const steps = [];
+      const stack = [];
+      const heap = [];
+      calls.forEach((fn, i) => {
+        const ptr = `0x${(0x1040 + i * 0x19c).toString(16).toUpperCase()}`;
+        stack.push({ fn, ptr });
+        heap.push({ ptr, label: `${fn}_obj`, alive: true, orphaned: false });
+        steps.push({
+          execLine: 2, stack: [...stack], heap: heap.map((h) => ({ ...h })),
+          action: "PUSH", activeFn: fn, ptr,
+          caption: `PUSH ${fn}(): Stack bumps contiguously in O(1); local pointer references scattered Heap ${ptr}.`
+        });
+      });
+      for (let i = calls.length - 1; i >= 0; i--) {
+        const popped = stack.pop();
+        heap[i].orphaned = retainClosure;
+        heap[i].alive = retainClosure;
+        steps.push({
+          execLine: retainClosure ? 6 : 7, stack: [...stack], heap: heap.map((h) => ({ ...h })),
+          action: "POP", activeFn: popped.fn, ptr: popped.ptr,
+          caption: retainClosure
+            ? `POP ${popped.fn}(): Stack frame freed instantly, BUT Heap ${popped.ptr} stays LIVE in red because an outer closure still references it!`
+            : `POP ${popped.fn}(): Stack frame popped in O(1); Heap ${popped.ptr} has 0 references and is now GC-eligible.`
+        });
+      }
+      return { steps, summary: { maxDepth: calls.length, retainedHeap: retainClosure ? calls.length : 0 } };
+    }
+
+    function simOrderLocal(prices, target, algoMode) {
+      const steps = [];
+      if (algoMode === "brute") {
+        for (let i = 0; i < prices.length; i++) {
+          for (let j = i + 1; j < prices.length; j++) {
+            const sum = prices[i] + prices[j];
+            const found = sum === target;
+            steps.push({
+              left: i, right: j, sum, found, execLine: found ? 3 : 2, checks: steps.length + 1, mode: "brute", prices,
+              caption: `Brute Force #${steps.length + 1}: checking (${prices[i]}, ${prices[j]}) = ${sum} ${found ? "== TARGET!" : `!= ${target}`}`
+            });
+            if (found) return { pair: [i, j], checks: steps.length, steps };
+          }
+        }
+        steps.push({ left: 0, right: Math.max(0, prices.length - 1), sum: null, found: false, execLine: 7, checks: steps.length, mode: "brute", prices, caption: `Brute Force exhausted all ${steps.length} pairs — no match.` });
+        return { pair: null, checks: steps.length - 1, steps };
+      }
+
+      let left = 0, right = prices.length - 1;
+      while (left < right) {
+        const sum = prices[left] + prices[right];
+        const found = sum === target;
+        const execLine = found ? 3 : sum < target ? 4 : 5;
+        const caption = found
+          ? `MATCH in ${steps.length + 1} check(s): prices[${left}]=${prices[left]} + prices[${right}]=${prices[right]} == ${target}!`
+          : sum < target
+            ? `${prices[left]} + ${prices[right]} = ${sum} < ${target} -> left++ (${left} -> ${left + 1}); eliminates all smaller partners for ${prices[left]}.`
+            : `${prices[left]} + ${prices[right]} = ${sum} > ${target} -> right-- (${right} -> ${right - 1}); eliminates all larger partners for ${prices[right]}.`;
+        steps.push({ left, right, sum, found, execLine, checks: steps.length + 1, mode: "two", prices, caption });
+        if (found) return { pair: [left, right], checks: steps.length, steps };
+        if (sum < target) left++; else right--;
+      }
+      steps.push({ left, right, sum: null, found: false, execLine: 7, checks: steps.length, mode: "two", prices, caption: `Pointers crossed after ${steps.length} check(s) — provably no pair sums to ${target}.` });
+      return { pair: null, checks: steps.length - 1, steps };
+    }
+
+    function renderInputBar() {
+      const bar = document.getElementById("input-bar");
+      if (mod === 0) {
+        bar.innerHTML = `
+          <label class="field" style="flex:1;min-width:240px;">Byte Addresses (comma-separated, 64B per cache line)
+            <input id="in-addrs" type="text" value="${inputs.addresses}" />
+          </label>
+          <label class="field" style="width:110px;">L1 Lines
+            <input id="in-l1" type="number" min="1" max="8" value="${inputs.l1Cap}" />
+          </label>
+          <button id="btn-run" class="primary" type="button">Run Input</button>
+          <button type="button" data-p="packed">Preset: Packed</button>
+          <button type="button" data-p="thrash">Preset: L1 Thrash</button>
+          <button type="button" data-p="l2">Preset: L2 Rescue</button>
+        `;
+        document.getElementById("btn-run").onclick = () => {
+          inputs.addresses = document.getElementById("in-addrs").value;
+          inputs.l1Cap = Math.max(1, Math.min(8, Number(document.getElementById("in-l1").value) || 4));
+          executeModule();
+        };
+        bar.querySelectorAll("[data-p]").forEach((b) => {
+          b.onclick = () => {
+            const p = b.dataset.p;
+            inputs.addresses = p === "thrash" ? "0, 64, 128, 192, 256, 0, 64, 128, 192, 256" : p === "l2" ? "0, 64, 128, 192, 256, 0, 4, 8" : "0, 4, 8, 12, 16, 20, 64, 68, 72, 0, 4";
+            inputs.l1Cap = 4;
+            renderInputBar(); executeModule();
+          };
+        });
+      } else if (mod === 1) {
+        bar.innerHTML = `
+          <label class="field" style="flex:1;min-width:240px;">Call Stack Function Sequence (comma-separated)
+            <input id="in-calls" type="text" value="${inputs.calls}" />
+          </label>
+          <label class="field">Closure Retains Heap?
+            <select id="in-retain">
+              <option value="yes" ${inputs.retainClosure ? "selected" : ""}>Yes (Heap Outlives Stack)</option>
+              <option value="no" ${!inputs.retainClosure ? "selected" : ""}>No (GC Eligible on Pop)</option>
+            </select>
+          </label>
+          <button id="btn-run" class="primary" type="button">Run Input</button>
+          <button type="button" data-p="api">Preset: API Request</button>
+          <button type="button" data-p="deep">Preset: Deep Recursion</button>
+        `;
+        document.getElementById("btn-run").onclick = () => {
+          inputs.calls = document.getElementById("in-calls").value;
+          inputs.retainClosure = document.getElementById("in-retain").value === "yes";
+          executeModule();
+        };
+        bar.querySelectorAll("[data-p]").forEach((b) => {
+          b.onclick = () => {
+            inputs.calls = b.dataset.p === "deep" ? "solve(5), solve(4), solve(3), solve(2), solve(1), base(0)" : "main, parseOrder, matchBook, reserveMargin, emitFill";
+            renderInputBar(); executeModule();
+          };
+        });
+      } else {
+        bar.innerHTML = `
+          <label class="field" style="flex:1;min-width:220px;">Sorted Prices (auto-sorted ascending)
+            <input id="in-prices" type="text" value="${inputs.prices}" />
+          </label>
+          <label class="field" style="width:100px;">Target Sum
+            <input id="in-target" type="number" value="${inputs.target}" />
+          </label>
+          <label class="field">Strategy
+            <select id="in-algo">
+              <option value="two" ${inputs.algoMode === "two" ? "selected" : ""}>Two Pointers O(n)</option>
+              <option value="brute" ${inputs.algoMode === "brute" ? "selected" : ""}>Brute Force O(n²)</option>
+            </select>
+          </label>
+          <button id="btn-run" class="primary" type="button">Run Input</button>
+          <button type="button" data-p="hit">Preset: Hit (28)</button>
+          <button type="button" data-p="miss">Preset: Miss (29)</button>
+          <button type="button" data-p="dup">Preset: Dupes</button>
+        `;
+        document.getElementById("btn-run").onclick = () => {
+          inputs.prices = document.getElementById("in-prices").value;
+          inputs.target = Number(document.getElementById("in-target").value);
+          inputs.algoMode = document.getElementById("in-algo").value;
+          executeModule();
+        };
+        bar.querySelectorAll("[data-p]").forEach((b) => {
+          b.onclick = () => {
+            const p = b.dataset.p;
+            if (p === "hit") { inputs.prices = "2, 5, 8, 12, 16, 23, 38, 56"; inputs.target = 28; }
+            else if (p === "miss") { inputs.prices = "2, 5, 8, 12, 16, 23, 38, 56"; inputs.target = 29; }
+            else { inputs.prices = "1, 4, 4, 9, 15"; inputs.target = 8; }
+            renderInputBar(); executeModule();
+          };
+        });
+      }
+    }
+
+    async function executeModule() {
+      setPlaying(false);
+      comparePayload = null;
+      const banner = document.getElementById("gap-banner");
+      banner.className = "gap-banner";
+
+      if (localVizAvailable && engine !== "reference" && (mod === 0 || mod === 2)) {
+        try {
+          const resp = await fetch("/api/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ module: mod, input: inputs, engine })
+          });
+          const data = await resp.json();
+          if (data.error) {
+            banner.classList.add("gap-err");
+            banner.innerHTML = `<strong style="color:var(--error)">My Code (lab/starter) threw:</strong> <code>${data.error.replace(/</g, "&lt;")}</code> — implement your starter stub and click <strong>Run Input</strong> again!`;
+            runLocalReference(false);
+          } else if (engine === "compare") {
+            comparePayload = data;
+            const prices = parseNums(inputs.prices).sort((a, b) => a - b);
+            trace = (data.lab?.steps || data.reference?.steps || []).map((st) => ({ ...st, prices, mode: "two" }));
+            const exact = /Exact match/i.test(data.gapSummary || "");
+            banner.classList.add(exact ? "gap-ok" : "gap-warn");
+            banner.innerHTML = `<strong>Compare Gap (Reference vs My Code):</strong> ${data.gapSummary}`;
+          } else {
+            const prices = parseNums(inputs.prices).sort((a, b) => a - b);
+            trace = (data.lab?.steps || []).map((st) => ({ ...st, prices, mode: "two" }));
+            banner.classList.add("gap-ok");
+            banner.innerHTML = `<strong style="color:var(--success)">Running MY CODE (lab/starter) live!</strong> Summary: <code>${JSON.stringify(data.lab?.summary || { pair: data.lab?.pair, checks: data.lab?.checks })}</code>`;
+          }
+        } catch {
+          runLocalReference(true);
+        }
+      } else {
+        runLocalReference(true);
+      }
+
+      step = 0; frac = 0;
+      const sc = document.getElementById("scrubber");
+      sc.max = Math.max(0, trace.length - 1);
+      sc.value = 0;
+      draw();
+    }
+
+    function runLocalReference(updateBanner) {
+      const banner = document.getElementById("gap-banner");
+      if (mod === 0) {
+        const addrs = parseNums(inputs.addresses);
+        const res = simCacheLocal(addrs.length ? addrs : [0, 4, 8], inputs.l1Cap);
+        trace = res.steps;
+        if (updateBanner) {
+          banner.innerHTML = engine === "reference"
+            ? `<strong>Reference Mode:</strong> Traced ${res.summary.reads} custom reads → L1 Miss <strong>${res.summary.l1MissRate}%</strong> · Avg <strong>${res.summary.avgCycles} cyc/read</strong> (${res.summary.totalCycles} total).`
+            : `Run <code>npm run lab:viz</code> in <code>days/d01-cpu-cache-memory</code> to execute YOUR <code>lab/starter/</code> code and unlock live Compare Gap!`;
+        }
+      } else if (mod === 1) {
+        const calls = String(inputs.calls || "main, fnA").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 8);
+        const res = simStackLocal(calls.length ? calls : ["main"], inputs.retainClosure);
+        trace = res.steps;
+        if (updateBanner) {
+          banner.innerHTML = `<strong>Reference Mode:</strong> Tracing ${calls.length} custom call frames (PUSH → POP) with closure retention = <strong>${inputs.retainClosure ? "ON" : "OFF"}</strong>.`;
+        }
+      } else {
+        const prices = parseNums(inputs.prices).sort((a, b) => a - b);
+        const res = simOrderLocal(prices.length ? prices : [2, 5, 8], inputs.target, inputs.algoMode);
+        trace = res.steps;
+        if (updateBanner) {
+          banner.innerHTML = engine === "reference"
+            ? `<strong>Reference Mode (${inputs.algoMode === "two" ? "Two Pointers O(n)" : "Brute Force O(n²)"}):</strong> pair = <strong>${JSON.stringify(res.pair)}</strong> in <strong>${res.checks}</strong> check(s).`
+            : `Run <code>npm run lab:viz</code> in <code>days/d01-cpu-cache-memory</code> to plug in YOUR <code>lab/starter/orderMatch.js</code> and Compare Gap live!`;
+        }
+      }
+    }
+
+    function palette() {
+      const s = getComputedStyle(root);
+      return {
+        bg: s.getPropertyValue("--bg").trim(), card: s.getPropertyValue("--card").trim(),
+        alt: s.getPropertyValue("--card-alt").trim(), border: s.getPropertyValue("--border").trim(),
+        fg: s.getPropertyValue("--fg").trim(), muted: s.getPropertyValue("--muted").trim(),
+        primary: s.getPropertyValue("--primary").trim(), success: s.getPropertyValue("--success").trim(),
+        warning: s.getPropertyValue("--warning").trim(), error: s.getPropertyValue("--error").trim(),
+        purple: s.getPropertyValue("--purple").trim()
+      };
+    }
+
+    function updateSidePanels(execLine, stateObj, caption) {
+      const lines = CODE_MODULES[mod];
+      document.getElementById("code-box").innerHTML = lines.map((txt, i) =>
+        `<div class="code-line ${i === execLine ? "hl" : ""}">${String(i + 1).padStart(2, " ")}  ${txt.replace(/</g, "&lt;")}</div>`
+      ).join("");
+      document.getElementById("state-box").innerHTML = Object.entries(stateObj).map(([k, v]) =>
+        `<div class="kv"><span class="muted">${k}:</span> <strong>${String(v)}</strong></div>`
+      ).join("");
+      document.getElementById("narrator").textContent = caption;
+      document.getElementById("scrubber").value = step;
+      document.getElementById("step-counter").textContent = `${trace.length ? step + 1 : 0} / ${trace.length}`;
+    }
+
+    function draw() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = rect.width, h = rect.height, c = palette();
+      ctx.clearRect(0, 0, w, h);
+
+      const cur = trace[Math.min(step, Math.max(0, trace.length - 1))];
+      if (!cur) return;
+
+      if (mod === 0) {
+        const tierIdx = cur.tier === "L1" ? 0 : cur.tier === "L2" ? 1 : 2;
+        const tierCol = [c.success, c.warning, c.error][tierIdx];
+        const cols = [
+          { x: 14, w: w * 0.17, title: "CPU", sub: `addr ${cur.address}`, col: c.primary },
+          { x: w * 0.21, w: w * 0.23, title: `L1 (${inputs.l1Cap})`, sub: "4 cyc", col: c.success },
+          { x: w * 0.47, w: w * 0.24, title: "L2 (12)", sub: "14 cyc", col: c.warning },
+          { x: w * 0.74, w: w * 0.24, title: "DRAM", sub: "180 cyc", col: c.error }
+        ];
+        cols.forEach((col, i) => {
+          ctx.fillStyle = c.card;
+          ctx.strokeStyle = i === tierIdx + 1 ? col.col : c.border;
+          ctx.lineWidth = i === tierIdx + 1 ? 2.5 : 1.2;
+          ctx.beginPath(); ctx.roundRect(col.x, 18, col.w, 198, 9); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = col.col; ctx.font = "700 13px system-ui, sans-serif"; ctx.fillText(col.title, col.x + 9, 40);
+          ctx.fillStyle = c.muted; ctx.font = "12px ui-monospace, monospace"; ctx.fillText(col.sub, col.x + 9, 58);
+        });
+        (cur.l1 || []).slice(0, 5).forEach((lid, i) => {
+          const bx = cols[1].x + 8, by = 70 + i * 28;
+          ctx.fillStyle = i === 0 ? c.success : c.alt;
+          ctx.fillRect(bx, by, cols[1].w - 16, 22);
+          ctx.fillStyle = i === 0 ? "#052e16" : c.fg;
+          ctx.font = "700 12px ui-monospace, monospace";
+          ctx.fillText(`Line #${lid} (${lid * 64}..${lid * 64 + 63})`, bx + 6, by + 15);
+        });
+        (cur.l2 || []).slice(0, 12).forEach((lid, i) => {
+          const cw = (cols[2].w - 22) / 3;
+          const bx = cols[2].x + 8 + (i % 3) * (cw + 3), by = 70 + Math.floor(i / 3) * 28;
+          ctx.fillStyle = i === 0 ? c.warning : c.alt;
+          ctx.fillRect(bx, by, cw, 22);
+          ctx.fillStyle = i === 0 ? "#271802" : c.fg;
+          ctx.font = "700 12px ui-monospace, monospace";
+          ctx.fillText(`#${lid}`, bx + 5, by + 15);
+        });
+        ctx.fillStyle = cur.tier === "RAM" ? c.error : c.muted;
+        ctx.font = "700 12px ui-monospace, monospace";
+        ctx.fillText(cur.tier === "RAM" ? `STALL! Line #${cur.lineId}` : "Idle (cache hit)", cols[3].x + 8, 108);
+
+        // Moving pulse
+        const startX = cols[0].x + cols[0].w, endX = cols[tierIdx + 1].x + cols[tierIdx + 1].w * 0.5;
+        const t = playing ? (frac < 0.5 ? frac * 2 : (1 - frac) * 2) : 1;
+        ctx.strokeStyle = tierCol; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(startX, 240); ctx.lineTo(endX, 240); ctx.stroke();
+        ctx.fillStyle = tierCol; ctx.beginPath(); ctx.arc(startX + (endX - startX) * t, 240, 9, 0, Math.PI * 2); ctx.fill();
+
+        // History ribbon
+        ctx.fillStyle = c.muted; ctx.font = "12px ui-monospace, monospace";
+        ctx.fillText("Your Input Access History (green=L1, amber=L2, red=RAM):", 14, 278);
+        const bw = (w - 28) / Math.max(1, trace.length);
+        for (let i = 0; i <= step; i++) {
+          const ti = trace[i].tier === "L1" ? 0 : trace[i].tier === "L2" ? 1 : 2;
+          ctx.fillStyle = [c.success, c.warning, c.error][ti];
+          ctx.fillRect(14 + i * bw, 288, Math.max(5, bw - 3), 28);
+        }
+        updateSidePanels(cur.execLine, {
+          address: `${cur.address}B`, cacheLine: `#${cur.lineId}`, tier: cur.tier,
+          cost: `${cur.cost} cyc`, missRate: `${cur.missRate}%`, totalCycles: cur.totalCycles
+        }, cur.caption);
+      } else if (mod === 1) {
+        const sw = w * 0.39, hx = w * 0.48, hw = w * 0.49;
+        ctx.fillStyle = c.card; ctx.strokeStyle = c.primary; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(14, 18, sw, h - 36, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = c.primary; ctx.font = "700 13px system-ui, sans-serif"; ctx.fillText("CALL STACK (Contiguous LIFO)", 24, 40);
+
+        ctx.fillStyle = c.card; ctx.strokeStyle = c.purple;
+        ctx.beginPath(); ctx.roundRect(hx, 18, hw, h - 36, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = c.purple; ctx.fillText("HEAP (Scattered Objects)", hx + 12, 40);
+
+        const coords = {};
+        cur.heap.forEach((obj, i) => {
+          const x = hx + 14 + ((i * 119) % Math.max(60, hw - 148));
+          const y = 60 + ((i * 52) % Math.max(60, h - 120));
+          coords[obj.ptr] = { x, y };
+          ctx.fillStyle = obj.orphaned ? c.error : obj.alive ? c.alt : c.bg;
+          ctx.strokeStyle = obj.orphaned ? c.error : obj.alive ? c.purple : c.border;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(x, y, 134, 34, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = obj.orphaned ? "#fff" : obj.alive ? c.fg : c.muted;
+          ctx.font = "700 12px ui-monospace, monospace";
+          ctx.fillText(`${obj.ptr} ${obj.alive ? "" : "(GC)"}`, x + 8, y + 21);
+        });
+
+        cur.stack.forEach((fr, i) => {
+          const fy = h - 56 - i * 34;
+          ctx.fillStyle = i === cur.stack.length - 1 ? c.primary : c.alt;
+          ctx.strokeStyle = c.border;
+          ctx.beginPath(); ctx.roundRect(24, fy, sw - 20, 28, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = i === cur.stack.length - 1 ? "#fff" : c.fg;
+          ctx.font = "700 12px ui-monospace, monospace";
+          ctx.fillText(`${fr.fn}() → ${fr.ptr}`, 32, fy + 18);
+          const dst = coords[fr.ptr];
+          if (dst) {
+            ctx.strokeStyle = c.warning; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(24 + sw - 20, fy + 14); ctx.lineTo(dst.x, dst.y + 17); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        });
+
+        updateSidePanels(cur.execLine, {
+          action: cur.action, activeFn: cur.activeFn, stackDepth: cur.stack.length,
+          liveHeap: cur.heap.filter((o) => o.alive).length, ptr: cur.ptr, closureLeak: inputs.retainClosure
+        }, cur.caption);
+      } else {
+        const arr = cur.prices || parseNums(inputs.prices).sort((a, b) => a - b);
+        const n = arr.length;
+        const bw = Math.min(78, (w - 40) / Math.max(1, n) - 6);
+        const sx = (w - n * (bw + 6)) / 2;
+
+        ctx.fillStyle = c.fg; ctx.font = "700 14px system-ui, sans-serif";
+        ctx.fillText(`${cur.mode === "brute" ? "Brute Force O(n²)" : "Two Pointers O(n)"} · Target = ${inputs.target} · Checks = ${cur.checks}`, 18, 34);
+
+        arr.forEach((val, k) => {
+          const bx = sx + k * (bw + 6), by = 112;
+          const isL = k === cur.left, isR = k === cur.right;
+          const eliminated = cur.mode !== "brute" && (k < cur.left || k > cur.right);
+          ctx.fillStyle = cur.found && (isL || isR) ? c.success : (isL || isR) ? (cur.mode === "brute" ? c.error : c.primary) : eliminated ? c.bg : c.card;
+          ctx.strokeStyle = (isL || isR) ? c.fg : c.border;
+          ctx.lineWidth = (isL || isR) ? 2.4 : 1.2;
+          ctx.beginPath(); ctx.roundRect(bx, by, bw, 56, 8); ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = (isL || isR) ? "#fff" : eliminated ? c.muted : c.fg;
+          ctx.font = "700 17px ui-monospace, monospace";
+          ctx.fillText(String(val), bx + bw / 2 - 10, by + 34);
+          ctx.fillStyle = c.muted; ctx.font = "12px ui-monospace, monospace";
+          ctx.fillText(`[${k}]`, bx + bw / 2 - 9, by + 76);
+
+          if (isL) { ctx.fillStyle = c.success; ctx.font = "700 13px ui-monospace, monospace"; ctx.fillText(cur.mode === "brute" ? "▼ i" : "▼ L", bx + bw / 2 - 12, by - 12); }
+          if (isR) { ctx.fillStyle = c.warning; ctx.font = "700 13px ui-monospace, monospace"; ctx.fillText(cur.mode === "brute" ? "▼ j" : "▼ R", bx + bw / 2 - 12, by - 12); }
+        });
+
+        if (cur.sum !== null && cur.left < n && cur.right < n) {
+          const x1 = sx + cur.left * (bw + 6) + bw / 2, x2 = sx + cur.right * (bw + 6) + bw / 2;
+          ctx.strokeStyle = cur.found ? c.success : c.primary; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(x1, 200); ctx.quadraticCurveTo((x1 + x2) / 2, 265, x2, 200); ctx.stroke();
+          ctx.fillStyle = cur.found ? c.success : c.fg; ctx.font = "700 14px ui-monospace, monospace";
+          ctx.fillText(`${arr[cur.left]} + ${arr[cur.right]} = ${cur.sum}`, (x1 + x2) / 2 - 52, 274);
+        }
+
+        updateSidePanels(cur.execLine, {
+          left: `${cur.left} (val=${arr[cur.left] ?? "-"})`,
+          right: `${cur.right} (val=${arr[cur.right] ?? "-"})`,
+          sum: cur.sum ?? "crossed",
+          target: inputs.target,
+          checks: cur.checks,
+          found: cur.found
+        }, cur.caption);
+      }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      if (!lastTs) lastTs = ts;
+      const speed = Number(document.getElementById("sel-speed").value);
+      frac += ((ts - lastTs) / 1000) * 1.15 * speed;
+      lastTs = ts;
+      if (frac >= 1) {
+        frac = 0;
+        step = step >= trace.length - 1 ? 0 : step + 1;
+      }
+      draw();
+      requestAnimationFrame(tick);
+    }
+
+    function setPlaying(next) {
+      playing = next; lastTs = 0;
+      document.getElementById("btn-play").textContent = playing ? "⏸ Pause" : "▶ Play";
+      if (playing) requestAnimationFrame(tick);
+    }
+
+    document.getElementById("btn-play").onclick = () => setPlaying(!playing);
+    document.getElementById("btn-prev").onclick = () => { setPlaying(false); step = Math.max(0, step - 1); frac = 0; draw(); };
+    document.getElementById("btn-next").onclick = () => { setPlaying(false); step = Math.min(Math.max(0, trace.length - 1), step + 1); frac = 0; draw(); };
+    document.getElementById("btn-reset").onclick = () => { setPlaying(false); step = 0; frac = 0; draw(); };
+    document.getElementById("scrubber").oninput = (e) => { setPlaying(false); step = Number(e.target.value); frac = 0; draw(); };
+    document.getElementById("btn-theme").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; draw(); };
+
+    document.querySelectorAll("[data-mod]").forEach((btn) => {
+      btn.onclick = () => {
+        mod = Number(btn.dataset.mod);
+        document.querySelectorAll("[data-mod]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderInputBar(); executeModule();
+      };
+    });
+
+    document.querySelectorAll("[data-engine]").forEach((btn) => {
+      btn.onclick = () => {
+        engine = btn.dataset.engine;
+        document.querySelectorAll("[data-engine]").forEach((b) => b.classList.toggle("active", b === btn));
+        executeModule();
+      };
+    });
+
+    // Quizzes
+    const QUIZZES = [
+      { id: "q1", q: "1. Feed `0, 64, 128, 192, 256, 0` into a 4-line LRU L1 cache. What serves the final `0`?", opts: ["L1 Cache (4 cyc)", "L2 Cache (14 cyc) — because 256 evicted Line #0 from L1!", "Main RAM (180 cyc)"], ans: 1, why: "Line #0 was the oldest entry when Line #4 (addr 256) arrived, evicting it from L1 while L2 still held it." },
+      { id: "q2", q: "2. Why does pointer chasing across Heap objects defeat CPU hardware prefetchers?", opts: ["Heap RAM uses slower clock frequencies", "The CPU cannot predict address N+1 until RAM returns pointer N", "JavaScript forbids L1 caching of objects"], ans: 1, why: "Data dependency serializes loads — each RAM latency stall must finish before the next address is even known." },
+      { id: "q3", q: "3. If you pass an UNSORTED array `[4, 9, 1]` with target `13` to Two Pointers, what breaks?", opts: ["Nothing breaks", "4 + 1 = 5 < 13 advances left past 4, permanently losing the valid pair (4, 9)", "It becomes O(log n)"], ans: 1, why: "Eliminating an endpoint is only mathematically valid when the array is monotonically sorted." }
+    ];
+    const qBox = document.getElementById("quiz-box");
+    QUIZZES.forEach((item) => {
+      const card = document.createElement("div"); card.className = "quiz-item";
+      const t = document.createElement("div"); t.innerHTML = `<strong>${item.q}</strong>`;
+      const r = document.createElement("div"); r.className = "row"; r.style.justifyContent = "flex-start";
+      const fb = document.createElement("div"); fb.className = "muted"; fb.style.fontWeight = "600";
+      const choose = (i) => {
+        saved[item.id] = i; persist();
+        [...r.children].forEach((b, j) => b.classList.toggle("active", i === j));
+        fb.style.color = i === item.ans ? "var(--success)" : "var(--error)";
+        fb.textContent = (i === item.ans ? "Correct: " : "Not quite: ") + item.why;
+      };
+      item.opts.forEach((opt, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = opt; b.onclick = () => choose(i); r.appendChild(b); });
+      card.append(t, r, fb); qBox.appendChild(card);
+      if (Number.isInteger(saved[item.id])) choose(saved[item.id]);
+    });
+
+    const noteEl = document.getElementById("boss-note");
+    noteEl.value = saved.notes || "";
+    noteEl.oninput = () => { saved.notes = noteEl.value; persist(); };
+    document.getElementById("btn-copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(noteEl.value); document.getElementById("copy-status").textContent = "Copied!"; }
+      catch { noteEl.select(); document.getElementById("copy-status").textContent = "Selected — press Cmd+C."; }
+    };
+
+    // Auto-detect local `npm run lab:viz` Compare Server
+    fetch("/api/capabilities").then((r) => r.ok ? r.json() : null).then((cap) => {
+      if (cap && cap.localViz) {
+        localVizAvailable = true;
+        document.getElementById("gap-banner").classList.add("gap-ok");
+        document.getElementById("gap-banner").innerHTML = `<strong style="color:var(--success)">Live Lab Compare Server Connected!</strong> Edit <code>lab/starter/</code> in VS Code and switch Engine to <strong>My Code</strong> or <strong>Compare Gap</strong> — zero restart needed!`;
+      }
+    }).catch(() => {});
+
+    window.addEventListener("resize", draw);
+    renderInputBar();
+    executeModule();
+  </script>
+</body>
+</html>

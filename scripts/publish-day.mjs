@@ -33,25 +33,16 @@ function main() {
 
   const relDay = path.relative(repoRoot, dayDir);
   const addRes = runCommand("git", ["add", relDay, "README.md", "index.html"], { cwd: repoRoot });
-  if (addRes.status !== 0) {
-    console.error(`git add failed: ${addRes.stderr}`);
-    process.exit(1);
-  }
+  if (addRes.status !== 0) { console.error(`git add failed: ${addRes.stderr}`); process.exit(1); }
 
-  const commitMsg = `feat(${res.meta.day}): build ${res.meta.title} from first principles`;
+  const commitMsg = `feat(${res.meta.day}): build ${res.meta.title} studio from first principles`;
   const commitRes = runCommand("git", ["commit", "-m", commitMsg], { cwd: repoRoot });
-  if (commitRes.status !== 0) {
-    console.error(`git commit failed: ${commitRes.stderr || commitRes.stdout}`);
-    process.exit(1);
-  }
+  if (commitRes.status !== 0) { console.error(`git commit failed: ${commitRes.stderr || commitRes.stdout}`); process.exit(1); }
   console.log(`Committed: ${commitMsg}`);
 
   if (!flags["no-push"]) {
     const pushRes = runCommand("git", ["push", "origin", "main"], { cwd: repoRoot });
-    if (pushRes.status !== 0) {
-      console.error(`git push failed: ${pushRes.stderr || pushRes.stdout}`);
-      process.exit(1);
-    }
+    if (pushRes.status !== 0) { console.error(`git push failed: ${pushRes.stderr || pushRes.stdout}`); process.exit(1); }
     console.log("Pushed cleanly to origin main.");
   }
 
@@ -59,12 +50,12 @@ function main() {
   const ghUrl = parseGithubRepoUrl(remoteRes.stdout);
   const pagesUrl = parseGithubPagesUrl(remoteRes.stdout);
   if (ghUrl) {
-    console.log(`GitHub Folder:     ${ghUrl}/tree/main/${relDay}`);
-    console.log(`FIRST_PRINCIPLES:  ${ghUrl}/blob/main/${relDay}/FIRST_PRINCIPLES.md`);
+    console.log(`Why & Guide (README): ${ghUrl}/tree/main/${relDay}`);
+    console.log(`Practice Lab Brief:   ${ghUrl}/blob/main/${relDay}/lab/PRACTICE.md`);
   }
   if (pagesUrl) {
-    console.log(`Live Canvas Lab:   ${pagesUrl}/${relDay}/lab/`);
-    console.log(`72-Day Portal:     ${pagesUrl}/`);
+    console.log(`Live Input Explainer: ${pagesUrl}/${relDay}/explainer/`);
+    console.log(`72-Day Studio Portal: ${pagesUrl}/`);
   }
 }
 

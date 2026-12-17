@@ -14,6 +14,8 @@ const STATS_START = "<!-- DAY_STATS_START -->";
 const STATS_END = "<!-- DAY_STATS_END -->";
 const INDEX_START = "<!-- DAY_INDEX_START -->";
 const INDEX_END = "<!-- DAY_INDEX_END -->";
+const PAGES_BASE = "https://vignesh-thangaraj.github.io/first-principles-learning-lab";
+const GH_BASE = "https://github.com/vignesh-thangaraj/first-principles-learning-lab";
 
 function escapePipe(str) {
   return String(str ?? "").replaceAll("|", "\\|");
@@ -31,30 +33,31 @@ function replaceBlock(content, startMarker, endMarker, replacement) {
 export function renderReadmeSections(published) {
   if (published.length === 0) {
     return {
-      stats: "**Published Days:** 0 / 72 · **Interactive Canvas Labs:** 0 · **Last Updated:** _Not yet populated_",
+      stats: "**Published Days:** 0 / 72 · **Interactive Explainers:** 0 · **Last Updated:** _Not yet populated_",
       table: [
-        "| Day | Mode | Topic | Domain | Lang | Interactive Lab & Docs |",
+        "| Day | Mode | Topic | Domain | Lang | Studio Links |",
         "|---|---|---|---|---|---|",
         '| — | — | _No days published yet. Message **First Principles learning path** with `"Build Day 01"` to launch!_ | — | — | — |',
       ].join("\n"),
     };
   }
 
-  const canvasCount = published.filter((d) => d.meta.hasCanvasLab).length;
+  const expCount = published.filter((d) => d.meta.hasInteractiveExplainer).length;
   const latestDate = published.map((d) => d.meta.date).filter(Boolean).sort().at(-1) ?? "—";
-  const stats = `**Published Days:** ${published.length} / 72 · **Interactive Canvas Labs:** ${canvasCount} · **Last Updated:** ${latestDate}`;
+  const stats = `**Published Days:** ${published.length} / 72 · **Interactive Explainers:** ${expCount} · **Last Updated:** ${latestDate}`;
 
   const rows = [
-    "| Day | Mode | Topic | Domain | Lang | Interactive Lab & Docs |",
+    "| Day | Mode | Topic | Domain | Lang | Studio Links |",
     "|---|---|---|---|---|---|",
   ];
 
   for (const { folder, meta } of published) {
     const icon = MODE_ICONS[meta.mode] || "";
     const links = [
-      `[▶ Play Lab](https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/${folder}/lab/)`,
-      `[Principles](days/${folder}/FIRST_PRINCIPLES.md)`,
-      `[Code](days/${folder}/)`,
+      `[▶ Play Explainer](${PAGES_BASE}/days/${folder}/explainer/)`,
+      `[Why & Guide](days/${folder}/README.md)`,
+      `[Learning](days/${folder}/learning/)`,
+      `[Lab](days/${folder}/lab/PRACTICE.md)`,
     ].join(" · ");
     rows.push(
       `| **${escapePipe(meta.day)}** | ${icon} \`${escapePipe(meta.mode)}\` | ${escapePipe(meta.title)} | ${escapePipe(meta.domain)} | ${escapePipe(meta.language)} | ${links} |`,
@@ -70,28 +73,17 @@ export function renderPortalHtml(curriculum, published) {
     pubMap[meta.day] = {
       folder,
       date: meta.date,
-      hasCanvasLab: Boolean(meta.hasCanvasLab),
-      labUrl: `days/${folder}/lab/index.html`,
-      principlesUrl: `https://github.com/vignesh-thangaraj/first-principles-learning-lab/blob/main/days/${folder}/FIRST_PRINCIPLES.md`,
-      codeUrl: `https://github.com/vignesh-thangaraj/first-principles-learning-lab/tree/main/days/${folder}`,
+      explainerUrl: `days/${folder}/explainer/index.html`,
+      guideUrl: `${GH_BASE}/tree/main/days/${folder}`,
+      learningUrl: `${GH_BASE}/tree/main/days/${folder}/learning`,
+      labUrl: `${GH_BASE}/blob/main/days/${folder}/lab/PRACTICE.md`,
     };
   }
 
   const compactDays = curriculum.days.map((d) => ({
-    d: d.day,
-    n: d.dayNumber,
-    w: d.week,
-    wt: d.weekTitle,
-    p: d.phase,
-    m: d.mode,
-    mi: d.modeIcon,
-    t: d.title,
-    q: d.question,
-    k: d.primitives,
-    c: d.codingTrack,
-    dom: d.domain,
-    lang: d.language,
-    repo: d.repoTarget,
+    d: d.day, n: d.dayNumber, w: d.week, wt: d.weekTitle, p: d.phase,
+    m: d.mode, mi: d.modeIcon, t: d.title, q: d.question, k: d.primitives,
+    c: d.codingTrack, dom: d.domain, lang: d.language, repo: d.repoTarget,
     pub: pubMap[d.day] || null,
   }));
 
@@ -102,17 +94,17 @@ export function renderPortalHtml(curriculum, published) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>First-Principles Learning Lab · 72-Day Fog-of-War Portal (v5.1)</title>
+  <title>First-Principles Learning Lab · 72-Day Studio Portal (v5.1)</title>
   <style>
     :root[data-theme="dark"] {
       --bg: #0c0f16; --card: #151a25; --card-alt: #1b2230; --border: #283145;
       --fg: #edf1f8; --muted: #9aa5bc; --primary: #4f8cff; --primary-fg: #ffffff;
-      --success: #22c55e; --warning: #f59e0b; --error: #ef4444; --purple: #a78bfa;
+      --success: #22c55e; --warning: #f59e0b; --error: #ef4444;
     }
     :root[data-theme="light"] {
       --bg: #f5f7fb; --card: #ffffff; --card-alt: #eef2f8; --border: #d7dfec;
       --fg: #121725; --muted: #556078; --primary: #2563eb; --primary-fg: #ffffff;
-      --success: #16a34a; --warning: #d97706; --error: #dc2626; --purple: #7c3aed;
+      --success: #16a34a; --warning: #d97706; --error: #dc2626;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font: 14px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); }
@@ -141,7 +133,6 @@ export function renderPortalHtml(curriculum, published) {
       border: 1px solid var(--border); background: var(--bg); color: var(--fg);
     }
     button { cursor: pointer; }
-    button.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
     .days-list { display: grid; gap: 10px; }
     .day-card { background: var(--card-alt); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 8px; }
     .day-card.published { border-left: 4px solid var(--success); }
@@ -156,23 +147,23 @@ export function renderPortalHtml(curriculum, published) {
     <header class="card row">
       <div>
         <div class="row" style="justify-content:flex-start; gap:8px;">
-          <span class="badge badge-live">FINAL FROZEN v5.1</span>
-          <span class="muted">72-Day First-Principles &amp; AI-Infused Full-Stack FDE Lab</span>
+          <span class="badge badge-live">FINAL FROZEN v5.1 · 3-ZONE STUDIO</span>
+          <span class="muted">Why (Notion README) · Input-Driven Explainer · Learning · Practice Lab</span>
         </div>
         <h1 style="margin:6px 0 4px; font-size:22px;">First-Principles Learning Lab</h1>
-        <p class="muted" style="margin:0;">Every published day automatically lights up below with its live zero-CDN HTML5 Canvas Lab, PRACTICE=1 arena, and study guide.</p>
+        <p class="muted" style="margin:0;">Every published day lights up with its input-driven Canvas Explainer, Notion-style Why/Real-World guide, reference code, and plug-and-play Practice Lab.</p>
       </div>
       <div class="controls">
         <button id="btn-theme" type="button">Light / Dark</button>
         <button id="btn-export" type="button">Export Progress</button>
-        <a href="https://github.com/vignesh-thangaraj/first-principles-learning-lab" target="_blank" rel="noreferrer" class="badge badge-primary">GitHub Repo</a>
+        <a href="${GH_BASE}" target="_blank" rel="noreferrer" class="badge badge-primary">GitHub Repo</a>
       </div>
     </header>
 
     <section class="kpis">
-      <div class="kpi"><div class="muted">Published Canvas Labs</div><div id="k-pub" class="kpi-val">0 / 72</div><div class="muted">Auto-synced via publish-day.mjs</div></div>
+      <div class="kpi"><div class="muted">Published Studios</div><div id="k-pub" class="kpi-val">0 / 72</div><div class="muted">Auto-synced via publish-day.mjs</div></div>
       <div class="kpi"><div class="muted">Black Boxes Cleared (L1+)</div><div id="k-l1" class="kpi-val" style="color:var(--warning);">0 / 72</div><div class="muted">Derived on blank sheet</div></div>
-      <div class="kpi"><div class="muted">Built / Verified (L2)</div><div id="k-l2" class="kpi-val" style="color:var(--success);">0 / 72</div><div class="muted">Practice tests turned green</div></div>
+      <div class="kpi"><div class="muted">Lab Built &amp; Verified (L2)</div><div id="k-l2" class="kpi-val" style="color:var(--success);">0 / 72</div><div class="muted">lab:test green + lab:viz verified</div></div>
       <div class="kpi"><div class="muted">Morning Coding Track</div><div id="k-code" class="kpi-val" style="color:var(--primary);">0 / 72</div><div class="muted">DSA + Practical + 8 Mocks</div></div>
     </section>
 
@@ -228,17 +219,13 @@ export function renderPortalHtml(curriculum, published) {
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
     const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     const lvlOf = (d) => state.levels[d] || 0;
-    const lvlLabel = (l) => l === 2 ? "L2 · Built/Verified" : l === 1 ? "L1 · Derived" : "L0 · Black Box";
+    const lvlLabel = (l) => l === 2 ? "L2 · Lab Verified" : l === 1 ? "L1 · Derived" : "L0 · Black Box";
 
     function render() {
-      const pubCount = DAYS.filter(x => x.pub).length;
-      const l1 = DAYS.filter(x => lvlOf(x.d) >= 1).length;
-      const l2 = DAYS.filter(x => lvlOf(x.d) === 2).length;
-      const code = DAYS.filter(x => state.coding[x.d]).length;
-      document.getElementById("k-pub").textContent = pubCount + " / 72";
-      document.getElementById("k-l1").textContent = l1 + " / 72";
-      document.getElementById("k-l2").textContent = l2 + " / 72";
-      document.getElementById("k-code").textContent = code + " / 72";
+      document.getElementById("k-pub").textContent = DAYS.filter(x => x.pub).length + " / 72";
+      document.getElementById("k-l1").textContent = DAYS.filter(x => lvlOf(x.d) >= 1).length + " / 72";
+      document.getElementById("k-l2").textContent = DAYS.filter(x => lvlOf(x.d) === 2).length + " / 72";
+      document.getElementById("k-code").textContent = DAYS.filter(x => state.coding[x.d]).length + " / 72";
 
       let fog = "";
       for (let w = 1; w <= 12; w++) {
@@ -250,8 +237,7 @@ export function renderPortalHtml(curriculum, published) {
         fog += '<button class="fog-node ' + cls + '" data-w="' + w + '">' +
           '<div class="row"><strong>W' + w + ' · ' + wd[0].d + '–' + wd[wd.length-1].d + '</strong><span class="muted">' + wPub + '/6 live</span></div>' +
           '<div style="font-size:12px;font-weight:600;">' + esc(wd[0].wt) + '</div>' +
-          '<div class="bar"><div style="width:' + pct + '%;"></div></div>' +
-          '</button>';
+          '<div class="bar"><div style="width:' + pct + '%;"></div></div></button>';
       }
       const fogEl = document.getElementById("fog-grid");
       fogEl.innerHTML = fog;
@@ -280,41 +266,28 @@ export function renderPortalHtml(curriculum, published) {
       list.innerHTML = filtered.map(x => {
         const l = lvlOf(x.d);
         const linksHtml = x.pub
-          ? '<a class="badge badge-live" href="' + x.pub.labUrl + '">Launch Canvas Lab →</a>' +
-            '<a href="' + x.pub.principlesUrl + '" target="_blank" rel="noreferrer">FIRST_PRINCIPLES.md</a>' +
-            '<a href="' + x.pub.codeUrl + '" target="_blank" rel="noreferrer">Code &amp; Practice</a>'
-          : '<span class="muted">Not generated yet — message bot: "Build ' + x.d + '"</span>';
+          ? '<a class="badge badge-live" href="' + x.pub.explainerUrl + '">▶ Play Input Explainer</a>' +
+            '<a href="' + x.pub.guideUrl + '" target="_blank" rel="noreferrer">Why &amp; Guide (README)</a>' +
+            '<a href="' + x.pub.learningUrl + '" target="_blank" rel="noreferrer">Learning Code</a>' +
+            '<a href="' + x.pub.labUrl + '" target="_blank" rel="noreferrer">Practice Lab</a>'
+          : '<span class="muted">Upcoming — message bot: "Build ' + x.d + '"</span>';
         return '<article class="day-card ' + (x.pub ? 'published' : '') + '">' +
           '<div class="row">' +
-            '<div class="row" style="justify-content:flex-start;gap:8px;">' +
-              '<strong>' + x.d + '</strong>' +
-              '<span class="badge">' + x.mi + ' ' + esc(x.m) + '</span>' +
-              '<span class="muted">' + esc(x.dom) + ' · ' + esc(x.lang) + '</span>' +
-            '</div>' +
+            '<div class="row" style="justify-content:flex-start;gap:8px;"><strong>' + x.d + '</strong><span class="badge">' + x.mi + ' ' + esc(x.m) + '</span><span class="muted">' + esc(x.dom) + ' · ' + esc(x.lang) + '</span></div>' +
             '<button class="lvl-' + l + '" data-lvl="' + x.d + '">' + lvlLabel(l) + '</button>' +
           '</div>' +
           '<div style="font-weight:700;font-size:15px;">' + esc(x.t) + '</div>' +
           (x.q ? '<div class="muted" style="font-style:italic;">"' + esc(x.q) + '"</div>' : '') +
           '<div class="muted"><strong>Primitives:</strong> ' + esc(x.k) + '</div>' +
-          '<label class="row" style="justify-content:flex-start;gap:8px;font-size:12px;cursor:pointer;">' +
-            '<input type="checkbox" data-code="' + x.d + '" ' + (state.coding[x.d] ? 'checked' : '') + ' />' +
-            '<span><strong>Morning Coding:</strong> ' + esc(x.c) + '</span>' +
-          '</label>' +
-          '<div class="links">' + linksHtml + '</div>' +
-        '</article>';
+          '<label class="row" style="justify-content:flex-start;gap:8px;font-size:12px;cursor:pointer;"><input type="checkbox" data-code="' + x.d + '" ' + (state.coding[x.d] ? 'checked' : '') + ' /><span><strong>Morning Coding:</strong> ' + esc(x.c) + '</span></label>' +
+          '<div class="links">' + linksHtml + '</div></article>';
       }).join("");
 
-      list.querySelectorAll("[data-lvl]").forEach(b => b.onclick = () => {
-        const d = b.dataset.lvl; state.levels[d] = (lvlOf(d) + 1) % 3; save(); render();
-      });
-      list.querySelectorAll("[data-code]").forEach(cb => cb.onchange = () => {
-        state.coding[cb.dataset.code] = cb.checked; save(); render();
-      });
+      list.querySelectorAll("[data-lvl]").forEach(b => b.onclick = () => { const d = b.dataset.lvl; state.levels[d] = (lvlOf(d) + 1) % 3; save(); render(); });
+      list.querySelectorAll("[data-code]").forEach(cb => cb.onchange = () => { state.coding[cb.dataset.code] = cb.checked; save(); render(); });
     }
 
-    document.getElementById("btn-theme").onclick = () => {
-      document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    };
+    document.getElementById("btn-theme").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; };
     document.getElementById("btn-clear-week").onclick = () => { selectedWeek = "all"; render(); };
     document.getElementById("btn-export").onclick = () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -349,7 +322,6 @@ export function updatePortal({ repoRoot = getRepoRoot(), checkOnly = false } = {
     fs.writeFileSync(readmePath, nextReadme, "utf8");
     fs.writeFileSync(indexPath, nextIndex, "utf8");
   }
-
   return { changed, publishedCount: published.length, readmePath, indexPath };
 }
 

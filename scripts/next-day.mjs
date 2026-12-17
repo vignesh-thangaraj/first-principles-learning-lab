@@ -44,57 +44,69 @@ function renderTemplate(templateContent, vars) {
   return out;
 }
 
-function languageScaffoldSpec(language) {
+function languageSpec(language) {
   if (language === "Python") {
     return {
       scripts: {
-        test: 'python3 -m unittest discover -s tests -p "test_*.py" -v',
-        "test:practice": 'PRACTICE=1 python3 -m unittest discover -s tests -p "test_*.py" -v',
-        demo: "python3 demo/demo.py",
-        start: "python3 src/core.py",
+        test: 'python3 -m unittest discover -s learning/tests -p "test_*.py" -v',
+        demo: "python3 learning/demo/demo.py",
+        "lab:test": 'python3 -m unittest discover -s lab/tests -p "test_*.py" -v',
+        "lab:viz": "node ../../scripts/lab-viz.mjs .",
       },
       entryPoints: {
-        src: "src/core.py",
-        practice: "practice/starter/core.py",
-        lab: "lab/index.html",
-        explainer: "assets/explainer.svg",
-        tests: "tests/test_day.py",
-        demo: "demo/demo.py",
+        readme: "README.md",
+        explainer: "explainer/index.html",
+        svg: "assets/explainer.svg",
+        learningSrc: "learning/src/core.py",
+        learningDemo: "learning/demo/demo.py",
+        learningTests: "learning/tests/test_learning.py",
+        labPractice: "lab/PRACTICE.md",
+        labStarter: "lab/starter/core.py",
+        labTests: "lab/tests/test_lab.py",
+        vizAdapter: "lab/viz_adapter.py",
       },
     };
   }
   if (language === "TypeScript") {
     return {
       scripts: {
-        test: "node --test tests/*.test.ts",
-        "test:practice": "PRACTICE=1 node --test tests/*.test.ts",
-        demo: "node demo/demo.ts",
-        start: "node src/index.ts",
+        test: "node --test learning/tests/*.test.ts",
+        demo: "node learning/demo/demo.ts",
+        "lab:test": "node --test lab/tests/*.test.ts",
+        "lab:viz": "node ../../scripts/lab-viz.mjs .",
       },
       entryPoints: {
-        src: "src/index.ts",
-        practice: "practice/starter/index.ts",
-        lab: "lab/index.html",
-        explainer: "assets/explainer.svg",
-        tests: "tests/day.test.ts",
-        demo: "demo/demo.ts",
+        readme: "README.md",
+        explainer: "explainer/index.html",
+        svg: "assets/explainer.svg",
+        learningSrc: "learning/src/index.ts",
+        learningDemo: "learning/demo/demo.ts",
+        learningTests: "learning/tests/learning.test.ts",
+        labPractice: "lab/PRACTICE.md",
+        labStarter: "lab/starter/index.ts",
+        labTests: "lab/tests/lab.test.ts",
+        vizAdapter: "lab/viz-adapter.mjs",
       },
     };
   }
   return {
     scripts: {
-      test: "node --test tests/*.test.js",
-      "test:practice": "PRACTICE=1 node --test tests/*.test.js",
-      demo: "node demo/demo.js",
-      start: "node src/index.js",
+      test: "node --test learning/tests/*.test.js",
+      demo: "node learning/demo/demo.js",
+      "lab:test": "node --test lab/tests/*.test.js",
+      "lab:viz": "node ../../scripts/lab-viz.mjs .",
     },
     entryPoints: {
-      src: "src/index.js",
-      practice: "practice/starter/index.js",
-      lab: "lab/index.html",
-      explainer: "assets/explainer.svg",
-      tests: "tests/day.test.js",
-      demo: "demo/demo.js",
+      readme: "README.md",
+      explainer: "explainer/index.html",
+      svg: "assets/explainer.svg",
+      learningSrc: "learning/src/index.js",
+      learningDemo: "learning/demo/demo.js",
+      learningTests: "learning/tests/learning.test.js",
+      labPractice: "lab/PRACTICE.md",
+      labStarter: "lab/starter/index.js",
+      labTests: "lab/tests/lab.test.js",
+      vizAdapter: "lab/viz-adapter.mjs",
     },
   };
 }
@@ -105,7 +117,15 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     throw new Error(`Day directory already exists: days/${entry.slug}`);
   }
 
-  for (const sub of ["lab", "assets", "src", "practice/starter", "tests", "demo"]) {
+  for (const sub of [
+    "assets",
+    "explainer",
+    "learning/src",
+    "learning/demo",
+    "learning/tests",
+    "lab/starter",
+    "lab/tests",
+  ]) {
     fs.mkdirSync(path.join(dayDir, sub), { recursive: true });
   }
 
@@ -122,16 +142,12 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     CODING_TRACK: entry.codingTrack,
   };
 
-  const langSpec = languageScaffoldSpec(entry.language);
+  const lang = languageSpec(entry.language);
 
-  const pkg = {
-    name: entry.slug,
-    version: "1.0.0",
-    private: true,
-    type: "module",
-    scripts: langSpec.scripts,
-  };
-  fs.writeFileSync(path.join(dayDir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
+  fs.writeFileSync(
+    path.join(dayDir, "package.json"),
+    JSON.stringify({ name: entry.slug, version: "1.0.0", private: true, type: "module", scripts: lang.scripts }, null, 2) + "\n",
+  );
 
   const meta = {
     day: entry.day,
@@ -149,96 +165,96 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
     repoTarget: entry.repoTarget,
     summary: `TODO: Replace with 1-sentence first-principles summary for ${entry.day}: ${entry.title}`,
     corePrinciples: ["TODO: Principle 1", "TODO: Principle 2"],
-    fromScratchPrimitives: ["TODO: Primitive built from scratch"],
+    fromScratchPrimitives: ["TODO: Core primitive"],
     forbiddenShortcuts: [],
-    hasCanvasLab: true,
-    hasPracticeStarter: true,
+    hasInteractiveExplainer: true,
+    hasLabPractice: true,
     dsaTopic: entry.codingTrack,
-    entryPoints: langSpec.entryPoints,
+    entryPoints: lang.entryPoints,
   };
   fs.writeFileSync(path.join(dayDir, "DAY_META.json"), JSON.stringify(meta, null, 2) + "\n");
 
-  const templatesDir = path.join(repoRoot, "templates");
-  fs.writeFileSync(
-    path.join(dayDir, "FIRST_PRINCIPLES.md"),
-    renderTemplate(fs.readFileSync(path.join(templatesDir, "FIRST_PRINCIPLES.template.md"), "utf8"), vars),
-  );
+  const tplDir = path.join(repoRoot, "templates");
   fs.writeFileSync(
     path.join(dayDir, "README.md"),
-    renderTemplate(fs.readFileSync(path.join(templatesDir, "README.template.md"), "utf8"), vars),
-  );
-  fs.writeFileSync(
-    path.join(dayDir, "lab", "index.html"),
-    renderTemplate(fs.readFileSync(path.join(templatesDir, "lab.template.html"), "utf8"), vars),
+    renderTemplate(fs.readFileSync(path.join(tplDir, "README.template.md"), "utf8"), vars),
   );
   fs.writeFileSync(
     path.join(dayDir, "assets", "explainer.svg"),
-    renderTemplate(fs.readFileSync(path.join(templatesDir, "explainer.template.svg"), "utf8"), vars),
+    renderTemplate(fs.readFileSync(path.join(tplDir, "explainer.template.svg"), "utf8"), vars),
+  );
+  fs.writeFileSync(
+    path.join(dayDir, "explainer", "index.html"),
+    renderTemplate(fs.readFileSync(path.join(tplDir, "explainer.template.html"), "utf8"), vars),
+  );
+  fs.writeFileSync(
+    path.join(dayDir, "lab", "PRACTICE.md"),
+    renderTemplate(fs.readFileSync(path.join(tplDir, "PRACTICE.template.md"), "utf8"), vars),
   );
 
-  // Language-specific source, practice, test, and demo files
   if (entry.language === "Python") {
-    fs.writeFileSync(path.join(dayDir, "src", "__init__.py"), "");
+    fs.writeFileSync(path.join(dayDir, "learning", "src", "__init__.py"), "");
     fs.writeFileSync(
-      path.join(dayDir, "src", "core.py"),
-      `"""Reference implementation for ${entry.day}: ${entry.title}."""\n\ndef solve(value: int) -> int:\n    raise NotImplementedError("TODO: implement reference solution")\n`,
-    );
-    fs.writeFileSync(path.join(dayDir, "practice", "starter", "__init__.py"), "");
-    fs.writeFileSync(
-      path.join(dayDir, "practice", "starter", "core.py"),
-      `"""Active Practice Arena for ${entry.day}: ${entry.title}."""\n\ndef solve(value: int) -> int:\n    raise NotImplementedError("TODO: implement solve() without peeking at src/")\n`,
+      path.join(dayDir, "learning", "src", "core.py"),
+      `"""Verified reference implementation for ${entry.day}: ${entry.title}."""\n\ndef solve(items):\n    raise NotImplementedError("TODO: implement reference")\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "tests", "test_day.py"),
-      `import importlib.util\nimport os\nimport pathlib\nimport unittest\n\nROOT = pathlib.Path(__file__).resolve().parent.parent\nMOD_PATH = ROOT / ("practice/starter/core.py" if os.environ.get("PRACTICE") == "1" else "src/core.py")\nspec = importlib.util.spec_from_file_location("day_core", MOD_PATH)\nday_core = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(day_core)\n\nclass TestDay(unittest.TestCase):\n    def test_invariant(self):\n        self.assertTrue(callable(day_core.solve))\n\nif __name__ == "__main__":\n    unittest.main()\n`,
+      path.join(dayDir, "learning", "demo", "demo.py"),
+      `print("${entry.day} learning demo")\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "demo", "demo.py"),
-      `print("${entry.day}: ${entry.title} — TODO: wire live CLI demo")\n`,
+      path.join(dayDir, "learning", "tests", "test_learning.py"),
+      `import pathlib, sys, unittest\nsys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))\nimport core\n\nclass TestLearning(unittest.TestCase):\n    def test_exists(self):\n        self.assertTrue(callable(core.solve))\n\nif __name__ == "__main__":\n    unittest.main()\n`,
     );
-  } else if (entry.language === "TypeScript") {
+    fs.writeFileSync(path.join(dayDir, "lab", "starter", "__init__.py"), "");
     fs.writeFileSync(
-      path.join(dayDir, "src", "index.ts"),
-      `// Reference implementation for ${entry.day}: ${entry.title}\nexport function solve(value: number): number {\n  throw new Error("TODO: implement reference solution");\n}\n`,
-    );
-    fs.writeFileSync(
-      path.join(dayDir, "practice", "starter", "index.ts"),
-      `/** Active Practice Arena for ${entry.day}. Run \`npm run test:practice\` without peeking at src/. */\nexport function solve(_value: number): number {\n  throw new Error("TODO: implement solve() from first principles");\n}\n`,
+      path.join(dayDir, "lab", "starter", "core.py"),
+      `"""Your active practice starter for ${entry.day}. Run npm run lab:test."""\n\ndef solve(items):\n    raise NotImplementedError("TODO: implement solve() without peeking at learning/src/")\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "tests", "day.test.ts"),
-      `import test from "node:test";\nimport assert from "node:assert/strict";\n\nconst TARGET = process.env.PRACTICE === "1" ? "../practice/starter" : "../src";\nconst { solve } = await import(\`\${TARGET}/index.ts\`);\n\ntest("${entry.day} core invariant", () => {\n  assert.equal(typeof solve, "function");\n});\n`,
+      path.join(dayDir, "lab", "tests", "test_lab.py"),
+      `import pathlib, sys, unittest\nsys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "starter"))\nimport core\n\nclass TestLab(unittest.TestCase):\n    def test_practice(self):\n        self.assertEqual(core.solve([1, 2]), 3)\n\nif __name__ == "__main__":\n    unittest.main()\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "demo", "demo.ts"),
-      `console.log("${entry.day}: ${entry.title} — TODO: wire live CLI demo");\n`,
+      path.join(dayDir, "lab", "viz_adapter.py"),
+      `import json, pathlib, sys\nROOT = pathlib.Path(__file__).resolve().parents[1]\npayload = json.loads(sys.stdin.read() or "{}")\nraw = [int(x) for x in str(payload.get("input", "1,2,3")).replace(",", " ").split() if x.lstrip("-").isdigit()]\nsys.path.insert(0, str(ROOT / "learning" / "src"))\nimport core as ref_core\nref_val = ref_core.solve(raw)\nres = {"reference": {"steps": [{"line": 3, "state": {"result": ref_val}, "caption": f"Reference result: {ref_val}", "items": raw, "activeIndex": 0}], "summary": {"result": ref_val}}}\nif payload.get("engine") in ("lab", "compare"):\n    sys.path.insert(0, str(ROOT / "lab" / "starter"))\n    import core as lab_core\n    try:\n        lab_val = lab_core.solve(raw)\n        res["lab"] = {"steps": [{"line": 3, "state": {"result": lab_val}, "caption": f"My Code result: {lab_val}", "items": raw, "activeIndex": 0}], "summary": {"result": lab_val}}\n        res["gapSummary"] = "Exact match!" if lab_val == ref_val else f"Gap: Reference={ref_val} vs My Code={lab_val}"\n    except Exception as exc:\n        res["error"] = str(exc)\nprint(json.dumps(res))\n`,
     );
   } else {
+    const ext = entry.language === "TypeScript" ? "ts" : "js";
+    const typedSig = ext === "ts" ? "items: number[]): number" : "items)";
     fs.writeFileSync(
-      path.join(dayDir, "src", "index.js"),
-      `// Reference implementation for ${entry.day}: ${entry.title}\nexport function solve() {\n  throw new Error("TODO: implement reference solution");\n}\n`,
+      path.join(dayDir, "learning", "src", `index.${ext}`),
+      `// Verified reference implementation for ${entry.day}: ${entry.title}\nexport function solve(${typedSig} {\n  throw new Error("TODO: implement reference");\n}\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "practice", "starter", "index.js"),
-      `/** Active Practice Arena for ${entry.day}. Run \`npm run test:practice\` without peeking at src/. */\nexport function solve() {\n  throw new Error("TODO: implement solve() from first principles");\n}\n`,
+      path.join(dayDir, "learning", "demo", `demo.${ext}`),
+      `console.log("${entry.day} learning demo");\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "tests", "day.test.js"),
-      `import test from "node:test";\nimport assert from "node:assert/strict";\n\nconst TARGET = process.env.PRACTICE === "1" ? "../practice/starter" : "../src";\nconst { solve } = await import(\`\${TARGET}/index.js\`);\n\ntest("${entry.day} core invariant", () => {\n  assert.ok(typeof solve === "function");\n});\n`,
+      path.join(dayDir, "learning", "tests", `learning.test.${ext}`),
+      `import test from "node:test";\nimport assert from "node:assert/strict";\nimport { solve } from "../src/index.${ext}";\n\ntest("${entry.day} reference invariant", () => {\n  assert.equal(typeof solve, "function");\n});\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "demo", "demo.js"),
-      `console.log("${entry.day}: ${entry.title} — TODO: wire live CLI demo");\n`,
+      path.join(dayDir, "lab", "starter", `index.${ext}`),
+      `/** Active practice starter for ${entry.day}. Run \`npm run lab:test\` without peeking at learning/src/. */\nexport function solve(${ext === "ts" ? "_items: number[]): number" : "_items)"} {\n  throw new Error("TODO: implement solve() from first principles");\n}\n`,
+    );
+    fs.writeFileSync(
+      path.join(dayDir, "lab", "tests", `lab.test.${ext}`),
+      `import test from "node:test";\nimport assert from "node:assert/strict";\nimport { solve } from "../starter/index.${ext}";\n\ntest("${entry.day} lab challenge", () => {\n  assert.equal(solve([1, 2, 3]), 6);\n});\n`,
+    );
+    fs.writeFileSync(
+      path.join(dayDir, "lab", "viz-adapter.mjs"),
+      `import path from "node:path";\nimport { fileURLToPath, pathToFileURL } from "node:url";\n\nconst __dirname = path.dirname(fileURLToPath(import.meta.url));\nconst dayRoot = path.resolve(__dirname, "..");\n\nexport async function runComparison({ input = "1, 2, 3", engine = "reference" } = {}) {\n  const items = String(input).split(/[,\\s]+/).map(Number).filter(Number.isFinite);\n  const refMod = await import(\`\${pathToFileURL(path.join(dayRoot, "learning/src/index.${ext}")).href}?t=\${Date.now()}\`);\n  const refVal = refMod.solve(items);\n  const out = { reference: { steps: [{ line: 3, state: { result: refVal }, caption: \`Reference result = \${refVal}\`, items, activeIndex: 0 }], summary: { result: refVal } } };\n  if (engine === "lab" || engine === "compare") {\n    const labMod = await import(\`\${pathToFileURL(path.join(dayRoot, "lab/starter/index.${ext}")).href}?t=\${Date.now()}\`);\n    const labVal = labMod.solve(items);\n    out.lab = { steps: [{ line: 3, state: { result: labVal }, caption: \`My Code result = \${labVal}\`, items, activeIndex: 0 }], summary: { result: labVal } };\n    out.gapSummary = refVal === labVal ? "Exact match with Reference!" : \`Gap detected: Reference=\${refVal} vs My Code=\${labVal}\`;\n  }\n  return out;\n}\n`,
     );
   }
 
   if (entry.mode === "fde-decomp-design") {
     fs.writeFileSync(
-      path.join(dayDir, "DECOMP_BRIEF.md"),
+      path.join(dayDir, "lab", "DECOMP_BRIEF.md"),
       `# FDE Customer Decomposition Brief: ${entry.day} — ${entry.title}\n\n## Ambiguous Customer Pain\n\n${entry.question}\n`,
     );
     fs.writeFileSync(
-      path.join(dayDir, "ADR_TEMPLATE.md"),
+      path.join(dayDir, "lab", "ADR_TEMPLATE.md"),
       `# ADR: ${entry.day} — ${entry.title}\n\n## Context\n\n## Decision\n\n## Trade-Offs & Risks\n`,
     );
   }
@@ -248,14 +264,14 @@ export function scaffoldDay(entry, repoRoot = getRepoRoot()) {
         ? `\n## Spaced-Repetition Recall (Earlier Weeks)\n\n1. Re-derive 1 core invariant from Week ${entry.week - 1} on blank paper.\n2. Re-derive 1 core invariant from Week ${Math.max(1, entry.week - 2)} on blank paper.\n`
         : "";
     fs.writeFileSync(
-      path.join(dayDir, "BOSS_FIGHT.md"),
+      path.join(dayDir, "lab", "BOSS_FIGHT.md"),
       `# Boss Fight Interrogation: ${entry.day} — ${entry.title}\n\n## 5 Adversarial Staff-Level Questions\n\n1. TODO\n${recallSection}`,
     );
   }
   if (entry.repoTarget !== "first-principles-learning-lab") {
     fs.writeFileSync(
       path.join(dayDir, "FLAGSHIP_INTEGRATION.md"),
-      `# Flagship Integration Guide (${entry.repoTarget})\n\nDocument how the core primitive verified in \`src/\` plugs into \`${entry.repoTarget}\`.\n`,
+      `# Flagship Integration Guide (${entry.repoTarget})\n\nDocument how the primitive verified in \`learning/src/\` plugs into \`${entry.repoTarget}\`.\n`,
     );
   }
 
@@ -268,16 +284,12 @@ function main() {
     console.log("Usage: node scripts/next-day.mjs <D01|--next> [--scaffold] [--print]");
     process.exit(flags.help ? 0 : 1);
   }
-
   const repoRoot = typeof flags.repo === "string" ? getRepoRoot(flags.repo) : getRepoRoot();
   const target = flags.next ? "--next" : positional[0];
   const entry = resolveDayEntry(target, repoRoot);
-
   if (flags.scaffold) {
     const res = scaffoldDay(entry, repoRoot);
-    console.log(`Scaffolded ${res.relPath} (${entry.day} · ${entry.modeIcon} ${entry.mode} · ${entry.language})`);
-    console.log(`Simulation Spec: ${entry.simulationSpec}`);
-    console.log(`Practice Spec:   ${entry.practiceSpec}`);
+    console.log(`Scaffolded 3-zone day ${res.relPath} (${entry.day} · ${entry.modeIcon} ${entry.mode} · ${entry.language})`);
   } else {
     console.log(JSON.stringify(entry, null, 2));
   }

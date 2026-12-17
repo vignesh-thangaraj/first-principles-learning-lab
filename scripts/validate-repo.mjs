@@ -24,7 +24,6 @@ export function validateRepo(repoRoot = getRepoRoot()) {
   const errors = [];
   const check = (cond, msg) => { if (!cond) errors.push(msg); };
 
-  // 1. Curriculum JSON integrity
   const curriculum = loadCurriculum(repoRoot);
   check(curriculum.version === "5.1", `Expected curriculum version 5.1, got ${curriculum.version}`);
   check(curriculum.status === "FINAL FROZEN", `Expected FINAL FROZEN status, got ${curriculum.status}`);
@@ -55,13 +54,12 @@ export function validateRepo(repoRoot = getRepoRoot()) {
     check(modeCounts[m] === count, `Mode ${m}: expected ${count}, got ${modeCounts[m] ?? 0}`);
   }
 
-  // 2. Skills validation (OpenBot frontmatter + non-colliding fp-* names)
   const skillsRoot = path.join(repoRoot, "skills");
   const skillDirs = fs.readdirSync(skillsRoot, { withFileTypes: true }).filter((d) => d.isDirectory());
   check(skillDirs.length >= 3, `Expected >= 3 skills under skills/, found ${skillDirs.length}`);
 
   for (const d of skillDirs) {
-    check(d.name.startsWith("fp-"), `Skill "${d.name}" must use fp-* prefix to stay isolated from daily-coding-challenge`);
+    check(d.name.startsWith("fp-"), `Skill "${d.name}" must use fp-* prefix to stay isolated`);
     const file = path.join(skillsRoot, d.name, "SKILL.md");
     check(fs.existsSync(file), `Missing SKILL.md in skills/${d.name}`);
     if (!fs.existsSync(file)) continue;
@@ -77,10 +75,12 @@ export function validateRepo(repoRoot = getRepoRoot()) {
     check(!/file:\/\/\/Users\//.test(raw), `skills/${d.name}/SKILL.md contains local file:// path`);
   }
 
-  // 3. Zero-CDN check on lab.template.html
-  const labTpl = fs.readFileSync(path.join(repoRoot, "templates", "lab.template.html"), "utf8");
-  check(!/(?:src|href)\s*=\s*["']https?:\/\//i.test(labTpl), "templates/lab.template.html must contain zero CDN links");
-  check(/<canvas\b/i.test(labTpl) && /<script\b/i.test(labTpl), "templates/lab.template.html must include <canvas> and <script>");
+  const expTpl = fs.readFileSync(path.join(repoRoot, "templates", "explainer.template.html"), "utf8");
+  check(!/<(?:script|link|img|iframe)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i.test(expTpl), "templates/explainer.template.html must have zero CDN assets");
+  check(/<canvas\b/i.test(expTpl) && /<script\b/i.test(expTpl) && /<input\b/i.test(expTpl), "templates/explainer.template.html must include <canvas>, <input>, and <script>");
+
+  const svgTpl = fs.readFileSync(path.join(repoRoot, "templates", "explainer.template.svg"), "utf8");
+  check(/<svg\b/i.test(svgTpl) && /@keyframes/i.test(svgTpl) && !/<script\b/i.test(svgTpl), "templates/explainer.template.svg must be zero-JS animated SVG");
 
   return { ok: errors.length === 0, errors, modeCounts, skillCount: skillDirs.length };
 }
@@ -94,7 +94,7 @@ function main() {
     for (const e of res.errors) console.error(`  - ${e}`);
     process.exit(1);
   }
-  console.log(`PASS  curriculum.v5.1.json (72 days) + ${res.skillCount} isolated fp-* skills + zero-CDN templates verified.`);
+  console.log(`PASS  curriculum.v5.1.json (72 days) + ${res.skillCount} isolated fp-* skills + 3-zone templates verified.`);
 }
 
 const isDirectRun =

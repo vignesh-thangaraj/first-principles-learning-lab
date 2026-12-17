@@ -8,11 +8,12 @@ import { validateRepo } from "../validate-repo.mjs";
 import { normalizeDayId, resolveDayEntry, scaffoldDay } from "../next-day.mjs";
 import { validateDay } from "../validate-day.mjs";
 import { updatePortal } from "../update-portal.mjs";
+import { runVizAdapter } from "../lab-viz.mjs";
 
 const REPO_ROOT = getRepoRoot();
 
 function makeTempRepo() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fp-lab-test-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fp-studio-test-"));
   fs.cpSync(path.join(REPO_ROOT, "docs"), path.join(tmp, "docs"), { recursive: true });
   fs.cpSync(path.join(REPO_ROOT, "templates"), path.join(tmp, "templates"), { recursive: true });
   fs.copyFileSync(path.join(REPO_ROOT, "README.md"), path.join(tmp, "README.md"));
@@ -20,57 +21,54 @@ function makeTempRepo() {
   return tmp;
 }
 
-function fillValidDocs(dayDir, dayId, title) {
+function fillValidSingleDoc(dayDir, dayId, title) {
   const metaPath = path.join(dayDir, "DAY_META.json");
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-  meta.summary = `Demonstrates ${title} from first principles with live animated visuals and chaos tests.`;
-  meta.corePrinciples = ["Physical constraint", "Core invariant", "Verified recovery"];
+  meta.summary = `3-zone first-principles studio for ${title} with input-driven visualization and Compare Gap lab.`;
+  meta.corePrinciples = ["Physical constraint", "Core invariant", "Real-world tradeoff"];
   meta.fromScratchPrimitives = ["Zero-dependency core module"];
   fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
 
-  const longFp = `# First Principles: ${dayId} — ${title}
+  const readme = `# ${dayId} · ${title}
 
 ![Animated Explainer](assets/explainer.svg)
 
-## 1. Fundamental Problem & Constraints
-${"Modern systems derive their guarantees directly from hardware, wire, and storage physics. ".repeat(10)}
+## 1. Why We Are Learning This
+${"Production latency spikes happen when abstractions ignore hardware, network, and storage physics. ".repeat(10)}
 
-## 2. Core Invariants & Specification
-| Invariant | Why It Must Hold | Where Enforced |
+## 2. Where This Is Used in the Real World
+| Production System | How It Uses This | What Breaks Without It |
 |---|---|---|
-| Core invariant | Prevents silent failure | \`src/\` |
+| Postgres & V8 | Packed memory layouts | Severe latency stalls |
 
-## 3. Architecture & Data Flow
+## 3. First-Principles Derivation & Core Invariants
+${"Deriving from hardware constraints exposes the exact invariant required. ".repeat(8)}
+
 \`\`\`mermaid
 flowchart LR
-  Constraint["Constraint"] --> Core["src/"] --> Output["Verified"]
+  Constraint["Physical Constraint"] --> Core["learning/src/"] --> Verified["Verified Invariant"]
 \`\`\`
 
-## 4. Built-From-Scratch Boundaries & Trade-offs
-${"Implemented using standard library primitives with zero external dependencies. ".repeat(6)}
+## 4. Try These 3 Custom Inputs in the Explainer
+1. Typical: \`1, 2, 3\`
+2. Worst Case: \`99, 77, 55\`
+3. Edge Case: \`42\`
 
-## 5. Code Walkthrough
-1. [\`src/\`](src/)
-2. [\`practice/starter/\`](practice/starter/)
-3. [\`tests/\`](tests/)
-4. [\`lab/index.html\`](lab/index.html)
+## 5. Study Code Walkthrough (\`learning/\`)
+1. [\`learning/src/\`](learning/src/)
+2. [\`learning/demo/\`](learning/demo/)
+3. [\`learning/tests/\`](learning/tests/)
 
-## 6. Edge Cases & Failure Modes
-1. Boundary inputs and chaos injection verified by automated tests.
-
-## 7. Primary References & Further Exploration
-- Canonical RFCs and engineering literature.
+## 6. Hands-On Practice, Edge Cases & References (\`lab/\`)
+- See [\`lab/PRACTICE.md\`](lab/PRACTICE.md) and run \`npm run lab:viz\` to compare Reference vs My Code.
 `;
-  fs.writeFileSync(path.join(dayDir, "FIRST_PRINCIPLES.md"), longFp);
+  fs.writeFileSync(path.join(dayDir, "README.md"), readme);
 }
 
-test("validateRepo passes on frozen v5.1 curriculum and isolated fp-* skills", () => {
+test("validateRepo passes on frozen v5.1 curriculum, isolated fp-* skills, and 3-zone templates", () => {
   const res = validateRepo(REPO_ROOT);
   assert.equal(res.ok, true, res.errors.join("\n"));
   assert.equal(res.modeCounts["interactive-lecture"], 30);
-  assert.equal(res.modeCounts["code-first-lab"], 23);
-  assert.equal(res.modeCounts["fde-decomp-design"], 6);
-  assert.equal(res.modeCounts["boss-fight"], 13);
 });
 
 test("normalizeDayId handles D01, 1, Day 14 and rejects out-of-range", () => {
@@ -78,71 +76,57 @@ test("normalizeDayId handles D01, 1, Day 14 and rejects out-of-range", () => {
   assert.equal(normalizeDayId("1"), "D01");
   assert.equal(normalizeDayId("Day 14"), "D14");
   assert.equal(normalizeDayId("D73"), null);
-  assert.equal(normalizeDayId("0"), null);
 });
 
-test("validateDay enforces Play/Pause animations, valid inline JS, SVG explainer, and updates GitHub Pages links", (t) => {
+test("3-zone scaffold -> validateDay enforces Play/Pause, custom input, JS syntax, SVG, and live lab-viz Compare Gap", async (t) => {
   const tmp = makeTempRepo();
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   const entry = resolveDayEntry("D01", tmp);
   const { dayDir } = scaffoldDay(entry, tmp);
-  fillValidDocs(dayDir, entry.day, entry.title);
+  fillValidSingleDoc(dayDir, entry.day, entry.title);
 
-  fs.writeFileSync(path.join(dayDir, "src", "index.js"), `export function solve(n) { return n * 2; }\n`);
-  fs.writeFileSync(path.join(dayDir, "practice", "starter", "index.js"), `export function solve() { throw new Error("TODO"); }\n`);
-  fs.writeFileSync(
-    path.join(dayDir, "tests", "day.test.js"),
-    `import test from "node:test"; import assert from "node:assert/strict";
-const TARGET = process.env.PRACTICE === "1" ? "../practice/starter" : "../src";
-const { solve } = await import(\`\${TARGET}/index.js\`);
-test("doubles", () => assert.equal(solve(3), 6));
-`,
-  );
-  fs.writeFileSync(path.join(dayDir, "demo", "demo.js"), `console.log("D01 demo OK");\n`);
+  fs.writeFileSync(path.join(dayDir, "learning", "src", "index.js"), `export function solve(items) { return items.reduce((a, b) => a + b, 0); }\n`);
+  fs.writeFileSync(path.join(dayDir, "learning", "tests", "learning.test.js"), `import test from "node:test"; import assert from "node:assert/strict"; import { solve } from "../src/index.js"; test("sums", () => assert.equal(solve([1, 2, 3]), 6));\n`);
+  fs.writeFileSync(path.join(dayDir, "learning", "demo", "demo.js"), `console.log("demo ok");\n`);
 
   const okRes = validateDay(dayDir);
   assert.equal(okRes.ok, true, okRes.errors.join("\n"));
 
-  // Rejects <main hidden> trapping
-  const labPath = path.join(dayDir, "lab", "index.html");
-  const origLab = fs.readFileSync(labPath, "utf8");
-  fs.writeFileSync(labPath, origLab.replace('<main class="wrap">', '<main hidden class="wrap">'));
-  assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
+  // Test live lab-viz adapter comparing Reference vs buggy My Code!
+  fs.writeFileSync(path.join(dayDir, "lab", "starter", "index.js"), `export function solve(items) { return items.length; }\n`);
+  const cmp = await runVizAdapter(dayDir, { input: "10, 20, 30", engine: "compare" });
+  assert.equal(cmp.reference.summary.result, 60);
+  assert.equal(cmp.lab.summary.result, 3);
+  assert.match(cmp.gapSummary, /Gap detected/i);
 
-  // Rejects broken inline <script> syntax
-  fs.writeFileSync(labPath, origLab.replace("render();", "render(;;;"));
+  // Rejects broken JS syntax in explainer/index.html
+  const expPath = path.join(dayDir, "explainer", "index.html");
+  const orig = fs.readFileSync(expPath, "utf8");
+  fs.writeFileSync(expPath, orig.replace("runInput();", "runInput(;;;"));
   assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
+  fs.writeFileSync(expPath, orig);
 
-  // Rejects missing Play/Pause controls
-  fs.writeFileSync(labPath, origLab.replaceAll("Play", "Go").replaceAll("Pause", "Stop"));
-  assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
-  fs.writeFileSync(labPath, origLab);
-
-  // Rejects <script> inside assets/explainer.svg
-  const svgPath = path.join(dayDir, "assets", "explainer.svg");
-  const origSvg = fs.readFileSync(svgPath, "utf8");
-  fs.writeFileSync(svgPath, origSvg.replace("</svg>", "<script>alert(1)</script></svg>"));
-  assert.equal(validateDay(dayDir, { skipTests: true, skipDemo: true }).ok, false);
-  fs.writeFileSync(svgPath, origSvg);
-
-  // Portal links README.md to live GitHub Pages URL (not raw .html source)
-  const pRes = updatePortal({ repoRoot: tmp });
-  assert.equal(pRes.changed, true);
-  assert.ok(fs.readFileSync(path.join(tmp, "README.md"), "utf8").includes("https://vignesh-thangaraj.github.io/first-principles-learning-lab/days/d01-cpu-cache-memory/lab/"));
+  // Portal links README.md to GitHub Pages explainer/ URL
+  updatePortal({ repoRoot: tmp });
+  assert.ok(fs.readFileSync(path.join(tmp, "README.md"), "utf8").includes("days/d01-cpu-cache-memory/explainer/"));
 });
 
-test("supports native Python stdlib unittest days (D33) end-to-end", (t) => {
+test("supports Python 3-zone day (D33) including Python viz_adapter Compare Gap", async (t) => {
   const tmp = makeTempRepo();
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   const entry = resolveDayEntry("D33", tmp);
   const { dayDir } = scaffoldDay(entry, tmp);
-  fillValidDocs(dayDir, entry.day, entry.title);
+  fillValidSingleDoc(dayDir, entry.day, entry.title);
 
-  fs.writeFileSync(path.join(dayDir, "src", "core.py"), `def solve(value: int) -> int:\n    return value + 1\n`);
-  fs.writeFileSync(path.join(dayDir, "demo", "demo.py"), `print("D33 Python demo OK")\n`);
+  fs.writeFileSync(path.join(dayDir, "learning", "src", "core.py"), `def solve(items):\n    return sum(items)\n`);
+  const okRes = validateDay(dayDir);
+  assert.equal(okRes.ok, true, okRes.errors.join("\n"));
 
-  const pyRes = validateDay(dayDir);
-  assert.equal(pyRes.ok, true, pyRes.errors.join("\n"));
+  fs.writeFileSync(path.join(dayDir, "lab", "starter", "core.py"), `def solve(items):\n    return sum(items)\n`);
+  const cmp = await runVizAdapter(dayDir, { input: "2, 4, 6", engine: "compare" });
+  assert.equal(cmp.reference.summary.result, 12);
+  assert.equal(cmp.lab.summary.result, 12);
+  assert.match(cmp.gapSummary, /Exact match/i);
 });

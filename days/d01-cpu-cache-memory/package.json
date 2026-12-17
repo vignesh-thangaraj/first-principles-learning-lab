@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js",
-    "test:practice": "PRACTICE=1 node --test tests/*.test.js",
-    "demo": "node demo/demo.js",
-    "start": "node demo/demo.js"
+    "test": "node --test learning/tests/*.test.js",
+    "demo": "node learning/demo/demo.js",
+    "lab:test": "node --test lab/tests/*.test.js",
+    "lab:viz": "node ../../scripts/lab-viz.mjs ."
   }
 }

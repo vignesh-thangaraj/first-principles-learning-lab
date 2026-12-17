@@ -12,30 +12,32 @@
   "difficulty": "Foundational",
   "language": "JavaScript",
   "repoTarget": "first-principles-learning-lab",
-  "summary": "Trace how memory layout changes cache reuse, then eliminate redundant comparisons in sorted arrays.",
+  "summary": "Derives CPU cache-line locality, Stack vs Heap memory, and O(n) Two-Pointer order matching from hardware latency physics with an input-driven visualizer and live Compare Gap lab.",
   "corePrinciples": [
-    "Adjacent reads share cache lines",
-    "Dependent loads constrain parallelism",
-    "Sorted endpoints bound possible sums"
+    "64-byte L1 cache lines turn sequential reads into 4-cycle hits",
+    "Pointer chasing stalls CPU prefetchers on ~180-cycle DRAM fetches",
+    "Contiguous LIFO Stack frames vs GC-managed Heap object reachability",
+    "Monotonic Two-Pointer elimination removes O(n^2) redundant scans"
   ],
   "fromScratchPrimitives": [
-    "Stride timer",
-    "Bounded linked walk",
-    "Sorted pair search",
-    "Two-level cache simulator"
+    "LRU L1/L2/RAM cache-line trace simulator",
+    "Contiguous Int32Array vs scattered pointer-chase benchmark",
+    "O(n) Two-Pointer sorted order-book pair matcher"
   ],
-  "forbiddenShortcuts": [
-    "Benchmark libraries",
-    "Cache simulation packages"
-  ],
-  "hasCanvasLab": true,
-  "hasPracticeStarter": true,
+  "forbiddenShortcuts": [],
+  "hasInteractiveExplainer": true,
+  "hasLabPractice": true,
   "dsaTopic": "CPU-op Big-O intuition + Contiguous Array vs Linked List + Two Pointers I",
   "entryPoints": {
-    "src": "src/index.js",
-    "practice": "practice/starter/index.js",
-    "lab": "lab/index.html",
-    "tests": "tests/day.test.js",
-    "demo": "demo/demo.js"
+    "readme": "README.md",
+    "explainer": "explainer/index.html",
+    "svg": "assets/explainer.svg",
+    "learningSrc": "learning/src/index.js",
+    "learningDemo": "learning/demo/demo.js",
+    "learningTests": "learning/tests/learning.test.js",
+    "labPractice": "lab/PRACTICE.md",
+    "labStarter": "lab/starter/index.js",
+    "labTests": "lab/tests/lab.test.js",
+    "vizAdapter": "lab/viz-adapter.mjs"
   }
 }
